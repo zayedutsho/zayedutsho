@@ -6,14 +6,14 @@ const clamp = THREE.MathUtils.clamp, mix = THREE.MathUtils.lerp, smooth = THREE.
 /** Resting pose per shape: yaw, pitch, roll, scale. */
 const POSE: Record<string, [number, number, number, number]> = {
   portrait: [-0.3, 0.02, 0, 1.12],
-  bike: [0.42, 0.12, 0, 1.02],
+  bike: [0.42, 0.12, 0, 0.9],
   database: [0.3, 0.42, 0, 1.1],
   capsule: [0.35, 0.1, 0, 1.05],
   trophy: [-0.45, 0.2, 0, 1.12],
   atom: [0.3, 0.25, 0, 1.0],
-  stairs: [-0.6, 0.32, 0, 1.12],
+  stairs: [-0.6, 0.32, 0, 0.98],
   rocket: [0.4, 0.1, -0.35, 1.08],
-  plane: [2.6, 0.45, 0.2, 1.1],
+  plane: [2.6, 0.45, 0.2, 0.96],
 };
 
 const vertexShader = /* glsl */ `
@@ -77,7 +77,7 @@ const fragmentShader = /* glsl */ `
     vec3 n = normalize(vNormal2);
     float key = max(dot(n, normalize(vec3(-0.45, 0.6, 0.75))), 0.0);
     float rim = max(dot(n, normalize(vec3(0.95, 0.1, 0.15))), 0.0);
-    vec3 light = vec3(0.42, 0.42, 0.5) + vec3(0.68, 0.64, 0.58) * key + vec3(0.08, 0.14, 0.34) * rim;
+    vec3 light = vec3(0.52, 0.52, 0.56) + vec3(0.66, 0.62, 0.58) * key + vec3(0.08, 0.14, 0.34) * rim;
     vec2 e = min(vUv2, 1.0 - vUv2);
     float edge = 1.0 - smoothstep(0.0, 0.09, min(e.x, e.y));
     gl_FragColor = vec4(min(vColor * light + edge * 0.05, 1.0), 1.0);

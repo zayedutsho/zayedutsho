@@ -35,7 +35,7 @@ const bike: Solid = {
       const X = x - w[0], Y = y - w[1];
       if (ring(X, Y, z, 0.68) < 0.085) return INK;
       if (len(X, Y) < 0.11 && Math.abs(z) < 0.12) return SUN;
-      if (Math.abs(z) < 0.03 && len(X, Y) < 0.65 && Math.abs(Math.sin(Math.atan2(Y, X) * 5)) * len(X, Y) < 0.03) return WHITE;
+      if (Math.abs(z) < 0.04 && len(X, Y) < 0.65 && [0, 1, 2, 3].some((k) => Math.abs(X * Math.sin(k * 0.785 + 0.2) - Y * Math.cos(k * 0.785 + 0.2)) < 0.028)) return WHITE;
     }
     const tube = (a: V, b: V, r = 0.062) => segment(x, y, z, a, b) < r;
     if (tube(crank, seat) || tube(seat, head) || tube(crank, head) || tube(back, crank) || tube(back, seat, 0.05)) return COBALT;
@@ -118,13 +118,14 @@ const rocket: Solid = {
   box: [1.05, 1.75, 1.05],
   at(x, y, z) {
     const r = len(x, z);
+    const fin = Math.min(Math.abs(x), Math.abs(z)), out = Math.max(Math.abs(x), Math.abs(z));
+    if (r > 0.4 && fin < 0.06 && out < 1 && y < -0.05 - (out - 0.4) * 0.9 && y > -0.95 - (out - 0.4) * 0.35) return EMBER;
     if (y > -0.8) {
       const body = 0.5 * Math.sqrt(Math.max(0, 1 - Math.max(0, (y - 0.1) / 1.55) ** 2)) * (y < 0.1 ? 1 - 0.12 * ((0.1 - y) / 0.9) ** 2 : 1);
       if (r < body) return y > 0.95 ? EMBER : len(x, y - 0.42) < 0.21 && z > 0 ? (len(x, y - 0.42) < 0.13 ? COBALT : SUN) : WHITE;
     } else if (y > -0.95) return r < 0.32 ? SKY : null;
     else if (r < 0.3 * (1 - (-0.95 - y) / 0.75)) return r < 0.12 ? SUN : EMBER;
-    const fin = Math.min(Math.abs(x), Math.abs(z)), out = Math.max(Math.abs(x), Math.abs(z));
-    return fin < 0.06 && out < 1 && y < -0.05 - (out - 0.4) * 0.9 && y > -0.95 - (out - 0.4) * 0.35 ? EMBER : null;
+    return null;
   },
 };
 
