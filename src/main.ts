@@ -4,21 +4,24 @@ import { startMotion } from './motion';
 
 const root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const can3d = !calm && !!document.createElement('canvas').getContext('webgl2');
+
+// The page is complete without 3D: .flight only upgrades the project list.
+root.classList.add(can3d ? 'flight' : 'no3d');
 const motion = startMotion(calm);
 
-// Three.js is the heaviest file, so the words are on screen before it arrives.
-(async () => {
-  try {
-    const photo = new Image();
-    photo.src = '/portrait.webp';
-    const [{ createStage }] = await Promise.all([import('./stage'), photo.decode()]);
-    createStage(document.querySelector('#stage')!, photo, calm);
-  } catch (error) {
-    console.warn('3D stage unavailable, showing the photo instead.', error);
-    root.classList.add('no3d');
-    motion.refresh();
-  }
-})();
+const flatten = () => {
+  root.classList.replace('flight', 'no3d');
+  document.querySelectorAll<HTMLElement>('.work article').forEach((a) => a.removeAttribute('style'));
+  motion.refresh();
+};
+if (can3d) {
+  addEventListener('stage-lost', flatten);
+  import('./stage').then(({ createStage }) => createStage(document.querySelector('#stage')!)).catch((error) => {
+    console.warn('3D stage unavailable, showing the plain list instead.', error);
+    flatten();
+  });
+}
 
 const dialog = document.querySelector<HTMLDialogElement>('#case')!;
 const text = (tag: string, value: string) => Object.assign(document.createElement(tag), { textContent: value });

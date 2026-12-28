@@ -1,233 +1,251 @@
 import * as THREE from 'three';
-import { portrait, seeded, solids, voxelise, type Shape } from './shapes';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
-const clamp = THREE.MathUtils.clamp, mix = THREE.MathUtils.lerp, smooth = THREE.MathUtils.smoothstep;
+const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
-/** Resting pose per shape: yaw, pitch, roll, scale. */
-const POSE: Record<string, [number, number, number, number]> = {
-  portrait: [-0.3, 0.02, 0, 1.12],
-  bike: [0.42, 0.12, 0, 0.9],
-  database: [0.3, 0.42, 0, 1.1],
-  capsule: [0.35, 0.1, 0, 1.05],
-  trophy: [-0.45, 0.2, 0, 1.12],
-  atom: [0.3, 0.25, 0, 1.0],
-  stairs: [-0.6, 0.32, 0, 0.98],
-  rocket: [0.4, 0.1, -0.35, 1.08],
-  plane: [2.6, 0.45, 0.2, 0.96],
-};
+/* ---------- Backdrop: an eclipse of light seen through ribbed glass ---------- */
+const backdropFragment = /* glsl */ `
+  uniform float uAspect, uTime, uGlow, uRibs;
+  uniform vec2 uPointer, uCentre;
+  uniform vec3 uTint;
+  varying vec2 vUv;
 
-const vertexShader = /* glsl */ `
-  attribute vec4 aFrom, aTo;
-  attribute vec3 cFrom, cTo;
-  attribute vec4 aRand;
-  uniform float uT, uIntro, uHover, uShock, uStretchA, uStretchB;
-  uniform vec3 uPointer, uShockAt;
-  varying vec3 vColor, vNormal2;
-  varying vec2 vUv2;
-
-  mat3 turn(vec3 a, float r) {
-    float c = cos(r), s = sin(r), o = 1.0 - c;
-    return mat3(o*a.x*a.x+c, o*a.x*a.y+a.z*s, o*a.z*a.x-a.y*s,
-                o*a.x*a.y-a.z*s, o*a.y*a.y+c, o*a.y*a.z+a.x*s,
-                o*a.z*a.x+a.y*s, o*a.y*a.z-a.x*s, o*a.z*a.z+c);
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
   }
 
   void main() {
-    // Each cube leaves and lands at its own moment.
-    float t = smoothstep(0.0, 1.0, clamp(uT * 1.6 - aRand.w * 0.6, 0.0, 1.0));
-    float air = sin(t * 3.14159265);
-    vec3 dir = normalize(aRand.xyz - 0.5 + 1e-4);
+    // Each rib is a small lens: it bends the light behind it and has a dark seam.
+    float rib = fract(vUv.x * uRibs);
+    vec2 uv = vUv;
+    uv.x += (rib - 0.5) * 0.045;
+    float seam = 0.8 + 0.2 * smoothstep(0.0, 0.35, rib) * smoothstep(1.0, 0.8, rib) + 0.08 * rib;
 
-    vec3 p = mix(aFrom.xyz, aTo.xyz, t);
-    p.xz = mat2(cos(air * 1.3), sin(air * 1.3), -sin(air * 1.3), cos(air * 1.3)) * p.xz;
-    p += dir * air * (0.5 + 1.3 * aRand.w);
+    vec2 p = (uv - uCentre) * vec2(uAspect, 1.0) + uPointer * 0.03;
+    float t = uTime * 0.12;
+    float wobble = noise(p * 1.7 + t) * 0.24 + noise(p * 3.1 - t) * 0.08;
+    float d = length(p) + wobble - 0.14;
+    float a = atan(p.y, p.x);
+    float side = 0.5 + 0.5 * cos(a - 0.75 - sin(t) * 0.3);      // brightest at upper right
+    float ring = exp(-pow(max(d - 0.56, 0.0) / 0.34, 2.0)) * smoothstep(0.34, 0.62, d);
+    float light = ring * (0.18 + 1.0 * side * side);
 
-    float far = 1.0 - smoothstep(0.0, 1.0, clamp(uIntro * 1.7 - aRand.w * 0.7, 0.0, 1.0));
-    p += dir * far * 7.0 + vec3(0.0, far * 2.0, 0.0);
+    vec3 deep = vec3(0.17, 0.10, 0.52), lilac = vec3(0.66, 0.58, 0.98), pale = vec3(0.93, 0.90, 1.0), ember = vec3(0.95, 0.45, 0.30);
+    vec3 glow = mix(deep, lilac, smoothstep(0.1, 0.65, light));
+    glow = mix(glow, pale, smoothstep(0.7, 1.15, light));
+    glow = mix(glow, ember, 0.55 * smoothstep(0.2, 0.9, 0.5 + 0.5 * cos(a + 2.5)) );
+    vec3 col = vec3(0.063, 0.059, 0.078) + glow * light * seam * uGlow;
 
-    // Cubes under the pointer rise toward the viewer.
-    float d = distance(p.xy, uPointer.xy);
-    float lift = exp(-d * d * 7.0) * uHover * (1.0 - air);
-    p.z += lift * (0.35 + 0.35 * aRand.x);
-    p.xy += normalize(p.xy - uPointer.xy + 1e-4) * lift * 0.07;
+    // Between the glowing scenes: a deep coloured field, lit softly from above.
+    float pool = exp(-pow(length((vUv - vec2(0.68, 0.62)) * vec2(uAspect * 0.7, 1.0)) / 0.72, 2.0));
+    vec3 field = uTint * (0.42 + 0.78 * pool) * (0.94 + 0.12 * noise(vUv * vec2(uAspect, 1.0) * 220.0));
+    col = mix(field, col, clamp(uGlow, 0.0, 1.0));
+    col += (hash(vUv * 900.0 + fract(uTime)) - 0.5) * 0.018;
 
-    float wave = distance(p.xy, uShockAt.xy) - uShock * 3.4;
-    float hit = exp(-wave * wave * 14.0) * max(0.0, 1.0 - uShock) * step(0.001, uShock);
-    p += (dir * 0.35 + vec3(0.0, 0.0, 0.55)) * hit;
-
-    float loose = clamp(air + far + hit * 0.5, 0.0, 1.0);
-    // Cubes that are spare in one shape still show while they fly.
-    float size = max(mix(aFrom.w, aTo.w, t), 0.0);
-    vec3 box = position * size;
-    box.z *= mix(mix(uStretchA, uStretchB, t), 1.0, loose);
-    mat3 spin = turn(normalize(aRand.zxy + 0.1), loose * 5.0 * (aRand.y + 0.3));
-
-    vColor = mix(cFrom, cTo, t);
-    vNormal2 = normalize(mat3(modelMatrix) * spin * normal);
-    vUv2 = uv;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(p + spin * box, 1.0);
+    gl_FragColor = vec4(pow(max(col, 0.0), vec3(2.2)), 1.0);
+    #include <colorspace_fragment>
   }
 `;
 
-// Lit like the portrait photo: warm light from the left, blue from the right.
-const fragmentShader = /* glsl */ `
-  varying vec3 vColor, vNormal2;
-  varying vec2 vUv2;
+/* ---------- Panels: gently curved screens with rounded corners ---------- */
+const panelVertex = /* glsl */ `
+  uniform float uBend;
+  varying vec2 vUv;
   void main() {
-    vec3 n = normalize(vNormal2);
-    float key = max(dot(n, normalize(vec3(-0.45, 0.6, 0.75))), 0.0);
-    float rim = max(dot(n, normalize(vec3(0.95, 0.1, 0.15))), 0.0);
-    vec3 light = vec3(0.52, 0.52, 0.56) + vec3(0.66, 0.62, 0.58) * key + vec3(0.08, 0.14, 0.34) * rim;
-    vec2 e = min(vUv2, 1.0 - vUv2);
-    float edge = 1.0 - smoothstep(0.0, 0.09, min(e.x, e.y));
-    gl_FragColor = vec4(min(vColor * light + edge * 0.05, 1.0), 1.0);
+    vUv = uv;
+    vec3 p = position;
+    p.z -= p.x * p.x * uBend;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+  }
+`;
+const panelFragment = /* glsl */ `
+  uniform sampler2D uMap;
+  uniform vec2 uSize;
+  uniform float uAlpha, uShade;
+  varying vec2 vUv;
+  void main() {
+    vec2 q = abs(vUv - 0.5) * uSize - uSize * 0.5 + 0.07;
+    float edge = length(max(q, 0.0)) - 0.07;
+    float mask = 1.0 - smoothstep(-fwidth(edge), fwidth(edge), edge);
+    vec3 c = texture2D(uMap, vUv).rgb;
+    c += 0.12 * dot(c, vec3(0.33)) * smoothstep(0.35, 0.0, abs(vUv.x + vUv.y * 0.35 - 0.95)) * (1.0 - uShade);
+    gl_FragColor = vec4(c * (1.0 - uShade), mask * uAlpha);
+    #include <colorspace_fragment>
   }
 `;
 
-export function createStage(canvas: HTMLCanvasElement, photo: HTMLImageElement, calm: boolean) {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
+type Panel = { src: string; w: number; h: number; at: [number, number, number]; yaw: number; shade: number };
+const main = (src: string, w = 3.7, h = 2.31): Panel => ({ src, w, h, at: [0, 0, 0], yaw: -0.3, shade: 0.03 });
+const PROJECTS: { tint: string; panels: Panel[] }[] = [
+  { tint: '#17382c', panels: [main('geargo'), { src: 'geargo-3', w: 2.5, h: 1.56, at: [0.95, -1.55, 0.75], yaw: -0.42, shade: 0.12 }, { src: 'geargo-2', w: 2.7, h: 1.69, at: [0.95, 1.55, -1.6], yaw: -0.2, shade: 0.45 }] },
+  { tint: '#4a2113', panels: [main('gearup'), { src: 'gearup-2', w: 2.5, h: 1.56, at: [0.95, -1.6, 0.75], yaw: -0.42, shade: 0 }] },
+  { tint: '#12365c', panels: [main('spillrx-wide', 4.3, 1.386), { src: 'spillrx', w: 2.9, h: 1.05, at: [0.8, -1.2, 0.7], yaw: -0.42, shade: 0.06 }] },
+  { tint: '#32207e', panels: [main('arena'), { src: 'arena-2', w: 2.6, h: 1.62, at: [0.95, -1.55, 0.75], yaw: -0.42, shade: 0.06 }] },
+];
+
+export async function createStage(canvas: HTMLCanvasElement) {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const small = matchMedia('(max-width: 820px)');
-  const N = small.matches || (navigator.hardwareConcurrency ?? 8) < 4 ? 5000 : 9000;
+  const world = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 80);
+  camera.position.z = 9;
+  const viewH = 2 * 9 * Math.tan((16 * Math.PI) / 180);
 
-  const scenes = [...document.querySelectorAll<HTMLElement>('.scene')].map((el) => ({
-    el, copy: el.querySelector<HTMLElement>('.copy')!, name: el.dataset.shape!, side: el.dataset.side === 'left' ? 1 : -1,
+  const bg = {
+    uAspect: { value: 1 }, uTime: { value: 0 }, uGlow: { value: 1 }, uRibs: { value: 60 },
+    uPointer: { value: new THREE.Vector2() }, uCentre: { value: new THREE.Vector2(0.7, 0.5) }, uTint: { value: new THREE.Vector3() },
+  };
+  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: bg, fragmentShader: backdropFragment, depthTest: false, depthWrite: false,
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }',
+  }));
+  backdrop.frustumCulled = false;
+  backdrop.renderOrder = -10;
+  world.add(backdrop);
+
+  /* A glass ball drifting across a lilac one. */
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  world.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  const orbs = new THREE.Group();
+  const lilacBall = new THREE.Mesh(new THREE.SphereGeometry(0.42, 48, 48), new THREE.MeshPhysicalMaterial({ color: '#9b84f7', roughness: 0.32, clearcoat: 0.6, envMapIntensity: 0.9 }));
+  const glassBall = new THREE.Mesh(new THREE.SphereGeometry(0.46, 64, 64), new THREE.MeshPhysicalMaterial({ transmission: 1, thickness: 0.9, ior: 1.32, roughness: 0.06, envMapIntensity: 0.8, attenuationColor: '#d9d0ff', attenuationDistance: 3 }));
+  orbs.add(lilacBall, glassBall);
+  world.add(orbs);
+
+  /* Gallery */
+  const loader = new THREE.TextureLoader();
+  const gallery = PROJECTS.map(({ tint, panels }) => {
+    const group = new THREE.Group();
+    const items = panels.map((p, k) => {
+      const u = { uMap: { value: null as THREE.Texture | null }, uSize: { value: new THREE.Vector2(p.w, p.h) }, uAlpha: { value: 0 }, uShade: { value: p.shade }, uBend: { value: 0.035 } };
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h, 32, 1), new THREE.ShaderMaterial({ uniforms: u, vertexShader: panelVertex, fragmentShader: panelFragment, transparent: true }));
+      mesh.position.set(...p.at);
+      mesh.rotation.y = p.yaw;
+      group.add(mesh);
+      return { mesh, u, p, k };
+    });
+    group.visible = false;
+    world.add(group);
+    const c = new THREE.Color(tint).convertLinearToSRGB();
+    return { group, items, tint: new THREE.Vector3(c.r, c.g, c.b) };
+  });
+  const loadPanels = () => gallery.forEach(({ items }) => items.forEach(({ u, p }) => {
+    loader.load(`/work/${p.src}.jpg`, (map) => {
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.anisotropy = 8;
+      u.uMap.value = map;
+      renderer.initTexture(map);
+    });
   }));
 
-  const built = new Map<string, Shape>();
-  const shape = (i: number) => {
-    const name = scenes[i].name;
-    if (!built.has(name)) built.set(name, name === 'portrait' ? portrait(photo, N) : voxelise(solids[name], N, i * 101 + 3));
-    return built.get(name)!;
-  };
+  /* Dust, so speed and depth can be felt between projects. */
+  const COUNT = 260, spots = new Float32Array(COUNT * 3);
+  for (let i = 0; i < COUNT; i++) spots.set([(Math.random() - 0.5) * 16, (Math.random() - 0.5) * 9, Math.random() * 24 - 16], i * 3);
+  const dustGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(spots, 3));
+  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: '#d8d0ff', size: 0.035, transparent: true, opacity: 0.7, depthWrite: false }));
+  world.add(dust);
 
-  const box = new THREE.BoxGeometry(1, 1, 1);
-  const geo = new THREE.InstancedBufferGeometry();
-  geo.index = box.index;
-  for (const k of ['position', 'normal', 'uv']) geo.setAttribute(k, box.getAttribute(k));
-  geo.instanceCount = N;
-  const attr = (name: string, size: number) => {
-    const a = new THREE.InstancedBufferAttribute(new Float32Array(N * size), size);
-    if (name !== 'aRand') a.setUsage(THREE.DynamicDrawUsage);
-    geo.setAttribute(name, a);
-    return a;
-  };
-  const aFrom = attr('aFrom', 4), aTo = attr('aTo', 4), cFrom = attr('cFrom', 3), cTo = attr('cTo', 3), aRand = attr('aRand', 4);
-  const rand = seeded(42);
-  for (let i = 0; i < N * 4; i++) aRand.array[i] = rand();
+  const hero = document.querySelector<HTMLElement>('#home')!, work = document.querySelector<HTMLElement>('#work')!, contact = document.querySelector<HTMLElement>('#contact')!;
+  const firstLine = document.querySelector<HTMLElement>('h1 .line > span')!;
+  const articles = [...work.querySelectorAll<HTMLElement>('article')];
+  const last = articles.length - 1;
 
-  const u = {
-    uT: { value: 0 }, uIntro: { value: calm ? 1 : 0 }, uHover: { value: 0 }, uShock: { value: 0 },
-    uStretchA: { value: 1 }, uStretchB: { value: 1 }, uPointer: { value: new THREE.Vector3(9, 9, 0) }, uShockAt: { value: new THREE.Vector3() },
-  };
-  const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: u }));
-  mesh.frustumCulled = false;
-  const world = new THREE.Scene();
-  world.add(mesh);
-
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
-  camera.position.z = 9;
-  const viewH = 2 * 9 * Math.tan((15 * Math.PI) / 180);
   let W = 0, H = 0;
   const resize = () => {
-    W = innerWidth; H = innerHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, small.matches ? 1.75 : 2));
+    W = canvas.clientWidth; H = canvas.clientHeight;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, small.matches ? 1.5 : 1.75));
     renderer.setSize(W, H, false);
-    camera.aspect = W / H;
+    camera.aspect = bg.uAspect.value = W / H;
     camera.updateProjectionMatrix();
-    dirty = true;
+    bg.uRibs.value = Math.max(22, W / 24);
   };
-
-  let current = -1, dirty = true;
-  const load = (i: number) => {
-    if (i === current) return;
-    current = i;
-    const a = shape(i), b = shape(Math.min(i + 1, scenes.length - 1));
-    (aFrom.array as Float32Array).set(a.pos); (aTo.array as Float32Array).set(b.pos);
-    (cFrom.array as Float32Array).set(a.col); (cTo.array as Float32Array).set(b.col);
-    for (const x of [aFrom, aTo, cFrom, cTo]) x.needsUpdate = true;
-    u.uStretchA.value = a.depth; u.uStretchB.value = b.depth;
-  };
-
-  /** Where the sculpture for scene i wants to be right now. */
-  const place = (i: number) => {
-    const { el, copy, name, side } = scenes[i];
-    const r = el.getBoundingClientRect();
-    const [yaw, pitch, roll, s] = POSE[name];
-    const viewW = viewH * (W / H);
-    const local = clamp((H / 2 - r.top) / r.height, 0, 1) - 0.5;
-    let x = side * viewW * 0.235, y = 0, scale = s * Math.min(1, (viewW * 0.47) / 3.3);
-    if (small.matches) {
-      // On phones the sculpture rides above its copy and scrolls away with it.
-      const cy = Math.min(copy.getBoundingClientRect().top - H * 0.23, H * 0.33);
-      x = 0; y = (0.5 - cy / H) * viewH;
-      scale = s * Math.min((viewW * 0.86) / 3.3, (viewH * 0.4) / 3.5);
-    }
-    return { x, y, scale, yaw: yaw + (calm ? 0 : local * 0.9), pitch, roll };
-  };
-
-  const pointer = { x: 0, y: 0, tx: 0, ty: 0, hover: 0, on: false };
-  const ray = new THREE.Raycaster(), facing = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0), hitAt = new THREE.Vector3();
-  const local = (x: number, y: number) => {
-    ray.setFromCamera(new THREE.Vector2(x, y), camera);
-    ray.ray.intersectPlane(facing, hitAt);
-    return mesh.worldToLocal(hitAt);
-  };
-  if (!calm) {
-    addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'touch') return;
-      pointer.tx = (e.clientX / W) * 2 - 1; pointer.ty = 1 - (e.clientY / H) * 2; pointer.on = true;
-    }, { passive: true });
-    document.documentElement.addEventListener('pointerleave', () => (pointer.on = false));
-    addEventListener('click', (e) => {
-      if ((e.target as Element).closest('a, button, input, textarea, label, dialog')) return;
-      u.uShockAt.value.copy(local((e.clientX / W) * 2 - 1, 1 - (e.clientY / H) * 2));
-      u.uShock.value = 0.001;
-    });
-  }
   addEventListener('resize', resize);
-  addEventListener('scroll', () => (dirty = true), { passive: true });
   resize();
 
-  let last = performance.now();
-  const frame = (now: number) => {
-    const dt = Math.min(0.05, (now - last) / 1000);
-    last = now;
-    if (calm && !dirty) return;
-    dirty = false;
+  const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+  addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return;
+    mouse.tx = (e.clientX / W) * 2 - 1; mouse.ty = 1 - (e.clientY / H) * 2;
+  }, { passive: true });
 
-    let i = 0, t = 0;
-    for (let k = 1; k < scenes.length; k++) {
-      const v = smooth(1 - scenes[k].el.getBoundingClientRect().top / H, 0.08, 0.92);
-      if (v > 0) { i = k - 1; t = v; }
+  // Tabbing into a project that is out of view brings it forward.
+  articles.forEach((a, i) => a.addEventListener('focusin', () => {
+    if (Math.abs(i - g) > 0.4) scrollTo({ top: work.offsetTop + (work.offsetHeight - H) * (i / last), behavior: 'smooth' });
+  }));
+
+  let g = 0, then = performance.now(), firstWork = true;
+  const seen = (r: DOMRect) => r.top < H && r.bottom > 0;
+
+  renderer.setAnimationLoop((now) => {
+    const dt = Math.min(0.05, (now - then) / 1000), time = now / 1000;
+    then = now;
+    const hr = hero.getBoundingClientRect(), wr = work.getBoundingClientRect(), cr = contact.getBoundingClientRect();
+    if (firstWork && wr.top < H * 3) { firstWork = false; loadPanels(); }
+    const inHero = seen(hr), inWork = seen(wr), inContact = seen(cr);
+    if (!inHero && !inWork && !inContact) return;       // covered by a solid section
+
+    const ease = 1 - Math.exp(-dt * 5);
+    mouse.x += (mouse.tx - mouse.x) * ease;
+    mouse.y += (mouse.ty - mouse.y) * ease;
+    bg.uTime.value = time;
+    bg.uPointer.value.set(mouse.x, mouse.y);
+    bg.uGlow.value = inWork ? 0 : 1;
+    if (inContact) bg.uCentre.value.set(small.matches ? 0.5 : 0.3, 0.42);
+    else bg.uCentre.value.set(small.matches ? 0.5 : 0.68, 0.5 - hr.top / H * 0.5);
+
+    orbs.visible = inHero;
+    if (inHero) {
+      // They hang in the space the short first line of the headline leaves open.
+      const r = firstLine.getBoundingClientRect(), viewW = viewH * (W / H), s = small.matches ? 0.42 : clamp(W / 1500, 0.65, 1.15);
+      const px = small.matches ? W - 58 : r.right + 245 * s, py = r.top + r.height * 0.3;
+      orbs.position.set((px / W - 0.5) * viewW + mouse.x * 0.12, (0.5 - py / H) * viewH + mouse.y * 0.1, 0);
+      orbs.scale.setScalar(s);
+      lilacBall.position.set(Math.sin(time * 0.5) * 0.1, -0.34 + Math.cos(time * 0.6) * 0.06, -0.35);
+      glassBall.position.set(Math.sin(time * 0.4 + 2) * 0.16 - mouse.x * 0.1, 0.16 + Math.sin(time * 0.7) * 0.07, 0.5);
     }
-    if (calm) t = Math.round(t);
-    if (t === 1 && i < scenes.length - 2) { i++; t = 0; }
-    load(i);
-    u.uT.value = t;
 
-    const a = place(i), b = place(Math.min(i + 1, scenes.length - 1)), time = calm ? 0 : now / 1000;
-    const ease = 1 - Math.exp(-dt * 6);
-    pointer.x += (pointer.tx - pointer.x) * ease;
-    pointer.y += (pointer.ty - pointer.y) * ease;
-    pointer.hover += ((pointer.on ? 1 : 0) - pointer.hover) * ease;
+    dust.visible = inWork;
+    if (inWork) {
+      const raw = clamp(-wr.top / (wr.height - H), 0, 1) * last, base = Math.min(Math.floor(raw), last - 1);
+      const target = base + smoothstep(raw - base, 0.22, 0.78);
+      g += (target - g) * (1 - Math.exp(-dt * 9));
+      const viewW = viewH * (W / H), phone = small.matches;
+      const from = gallery[Math.floor(g)], to = gallery[Math.min(Math.floor(g) + 1, last)];
+      bg.uTint.value.lerpVectors(from.tint, to.tint, g - Math.floor(g));
+      dust.position.z = (g * 7 + time * 0.12) % 8;
+      dust.rotation.z = mouse.x * 0.02;
 
-    mesh.position.set(mix(a.x, b.x, t), mix(a.y, b.y, t) + Math.sin(time * 0.9) * 0.04, 0);
-    mesh.scale.setScalar(mix(a.scale, b.scale, t));
-    mesh.rotation.set(mix(a.pitch, b.pitch, t) - pointer.y * 0.14, mix(a.yaw, b.yaw, t) + pointer.x * 0.26 + Math.sin(time * 0.5) * 0.09, mix(a.roll, b.roll, t));
-    mesh.updateMatrixWorld();
+      gallery.forEach(({ group, items }, i) => {
+        const off = i - g;
+        group.visible = Math.abs(off) < 0.98;
+        if (!group.visible) return;
+        // Ahead: waiting in the distance. Behind: swept past the camera.
+        const past = Math.max(0, -off), ahead = Math.max(0, off);
+        const s = phone ? Math.min((viewW * 0.8) / 3.7, (viewH * 0.3) / 2.6) : Math.min(1.12, (viewW * 0.5) / 4.4);
+        group.scale.setScalar(s);
+        group.position.set(
+          (phone ? -viewW * 0.04 : viewW * 0.17) + past * viewW * 0.9 + ahead * viewW * 0.06,
+          (phone ? viewH * 0.17 : viewH * 0.04) - ahead * 0.4 + past * 0.5 + Math.sin(time * 0.6 + i) * 0.04,
+          -ahead * 11 + past * 3.4,
+        );
+        group.rotation.set(-mouse.y * 0.06, mouse.x * 0.1 - past * 0.7 + ahead * 0.35, 0);
+        const alpha = (1 - smoothstep(past, 0.35, 0.85)) * (1 - smoothstep(ahead, 0.45, 0.95));
+        items.forEach(({ mesh, u, p, k }) => {
+          u.uAlpha.value = u.uMap.value ? alpha : 0;
+          mesh.position.set(p.at[0] * (phone ? 0.75 : 1) + mouse.x * 0.05 * k, p.at[1] + mouse.y * 0.05 * k + Math.sin(time * 0.7 + k * 2) * 0.05 * k, p.at[2] + ahead * k * 1.5);
+        });
+      });
+      articles.forEach((a, i) => {
+        const off = i - g, show = 1 - smoothstep(Math.abs(off), 0.12, 0.42);
+        a.style.opacity = show.toFixed(3);
+        a.style.transform = `translateY(${lerp(0, 60 * Math.sign(off), Math.min(1, Math.abs(off) * 2)).toFixed(1)}px)`;
+        a.style.pointerEvents = show > 0.6 ? 'auto' : 'none';
+      });
+    } else gallery.forEach(({ group }) => (group.visible = false));
 
-    u.uHover.value = pointer.hover;
-    if (pointer.on) u.uPointer.value.copy(local(pointer.x, pointer.y));
-    if (u.uIntro.value < 1) u.uIntro.value = Math.min(1, u.uIntro.value + dt / 2.2);
-    if (u.uShock.value > 0) u.uShock.value = u.uShock.value >= 1 ? 0 : u.uShock.value + dt / 1.1;
     renderer.render(world, camera);
-  };
-  renderer.setAnimationLoop(frame);
-
-  // Build later sculptures between frames, so scrolling never waits for one.
-  let next = 1;
-  const prepare = () => { if (next < scenes.length) { shape(next++); setTimeout(prepare, 30); } };
-  setTimeout(prepare, calm ? 200 : 2400);
-
-  canvas.addEventListener('webglcontextlost', () => document.documentElement.classList.add('no3d'));
+  });
+  canvas.addEventListener('webglcontextlost', () => dispatchEvent(new Event('stage-lost')));
 }
