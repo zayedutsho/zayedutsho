@@ -144,7 +144,12 @@ const plane: Solid = {
 function cells(s: Solid, step: number) {
   const out: { p: V; c: V }[] = [];
   const [nx, ny, nz] = s.box.map((b) => Math.ceil(b / step));
-  const at = (i: number, j: number, k: number) => s.at((i + 0.5) * step, (j + 0.5) * step, (k + 0.5) * step);
+  // Sampled once into a grid with an empty border, so neighbour checks are cheap.
+  const Y = 2 * ny + 2, Z = 2 * nz + 2;
+  const grid: (string | null)[] = new Array((2 * nx + 2) * Y * Z).fill(null);
+  const at = (i: number, j: number, k: number) => grid[((i + nx + 1) * Y + j + ny + 1) * Z + k + nz + 1];
+  for (let i = -nx; i < nx; i++) for (let j = -ny; j < ny; j++) for (let k = -nz; k < nz; k++)
+    grid[((i + nx + 1) * Y + j + ny + 1) * Z + k + nz + 1] = s.at((i + 0.5) * step, (j + 0.5) * step, (k + 0.5) * step);
   for (let i = -nx; i < nx; i++) for (let j = -ny; j < ny; j++) for (let k = -nz; k < nz; k++) {
     const m = at(i, j, k);
     // Buried cubes can never be seen, so they are better spent on resolution.
