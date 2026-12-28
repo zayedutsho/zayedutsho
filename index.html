@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zayed Utsho, full-stack engineer</title>
+<meta name="description" content="Full-stack engineer in Bangladesh building scalable web applications from idea to production with React, Next.js, Node.js and TypeScript.">
+<meta name="theme-color" content="#2447e8">
+<meta property="og:title" content="Zayed Utsho, full-stack engineer">
+<meta property="og:description" content="I engineer products, not just websites.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<a class="skip" href="#work">Skip to projects</a>
+
+<header class="nav">
+  <a class="brand" href="#home">Zayed Utsho</a>
+  <nav aria-label="Primary">
+    <a href="#work">Work</a>
+    <a href="#skills">Skills</a>
+    <a href="#experience">Experience</a>
+    <a href="#contact" class="cta">Contact</a>
+  </nav>
+</header>
+
+<canvas id="stage" aria-hidden="true"></canvas>
+
+<main>
+  <section id="home" class="scene hero" data-shape="portrait" data-side="left">
+    <div class="ground" aria-hidden="true"><span class="ghost">Utsho</span></div>
+    <div class="inner"><div class="copy">
+      <h1><span class="line">I engineer</span> <span class="line">products,</span> <span class="line">not just</span> <span class="line">websites.</span></h1>
+      <p class="lead">I'm Zayed Utsho, a full-stack engineer in Bangladesh. For more than two years I've taken web applications from idea to production with React, Next.js, Node.js and TypeScript.</p>
+      <p class="actions">
+        <a class="btn" href="#work">See the work</a>
+        <a class="btn ghosted" href="https://drive.google.com/file/d/13yciaMm88xsk2HCKUseUKQovyu-U0Vgl/view?usp=sharing" target="_blank" rel="noopener">Résumé</a>
+      </p>
+      <p class="status">Available for full-time roles</p>
+    </div></div>
+  </section>
+
+  <section id="work" class="scene project geargo" data-shape="bike" data-side="right">
+    <div class="ground" aria-hidden="true"><span class="ghost">GearGo</span></div>
+    <div class="inner"><div class="copy">
+      <h2>GearGo</h2>
+      <p class="kind">Gear rental platform, 2025</p>
+      <p>Customers rent outdoor gear, providers manage inventory and orders, and admins oversee it all. Three role-based dashboards, tokens the browser never sees, and real Stripe Checkout.</p>
+      <ul class="stack"><li>Next.js</li><li>TypeScript</li><li>TanStack Query</li><li>Zod</li><li>Stripe</li><li>Prisma</li><li>PostgreSQL</li></ul>
+      <p class="actions">
+        <button class="btn" data-case="geargo" aria-haspopup="dialog">How I built it</button>
+        <a class="btn ghosted" href="https://gear-go-mu.vercel.app" target="_blank" rel="noopener">Live site</a>
+        <a class="text" href="https://github.com/zayedutsho/gearGo" target="_blank" rel="noopener">Code</a>
+      </p>
+    </div></div>
+  </section>
+
+  <section id="gearup" class="scene project gearup" data-shape="database" data-side="left">
+    <div class="ground" aria-hidden="true"><span class="ghost">GearUp</span></div>
+    <div class="inner"><div class="copy">
+      <h2>GearUp</h2>
+      <p class="kind">Rental platform API, 2025</p>
+      <p>The REST backend behind a rental marketplace, from listing to checkout to review. The database itself rejects double bookings, and a replayed Stripe event can't charge anyone twice.</p>
+      <ul class="stack"><li>Node.js</li><li>Express</li><li>TypeScript</li><li>Prisma</li><li>PostgreSQL</li><li>Stripe</li><li>JWT</li></ul>
+      <p class="actions">
+        <button class="btn" data-case="gearup" aria-haspopup="dialog">How I built it</button>
+        <a class="btn ghosted" href="https://github.com/zayedutsho/gearup-backend" target="_blank" rel="noopener">Code</a>
+      </p>
+    </div></div>
+  </section>
+
+  <section id="spillrx" class="scene project spillrx" data-shape="capsule" data-side="right">
+    <div class="ground" aria-hidden="true"><span class="ghost">SpillRx</span></div>
+    <div class="inner"><div class="copy">
+      <h2>SpillRx</h2>
+      <p class="kind">Healthcare community, 2025</p>
+      <p>A place to talk about medication honestly and anonymously. Identity is split from authorship in the schema, so the public API can't reveal who wrote a post, and moderation still works.</p>
+      <ul class="stack"><li>Next.js</li><li>TypeScript</li><li>Supabase</li><li>PostgreSQL</li><li>Tailwind CSS</li></ul>
+      <p class="actions">
+        <button class="btn" data-case="spillrx" aria-haspopup="dialog">How I built it</button>
+        <a class="btn ghosted" href="https://spill-rx.com" target="_blank" rel="noopener">Live site</a>
+      </p>
+    </div></div>
+  </section>
+
+  <section id="arena" class="scene project arena" data-shape="trophy" data-side="left">
+    <div class="ground" aria-hidden="true"><span class="ghost">Arena</span></div>
+    <div class="inner"><div class="copy">
+      <h2>Contest Arena</h2>
+      <p class="kind">Competitive programming platform, 2023</p>
+      <p>Developers register for coding contests and watch the standings move live. One aggregate document per contest keeps every screen in agreement without re-reading the whole leaderboard.</p>
+      <ul class="stack"><li>React</li><li>Firebase</li><li>JavaScript</li><li>Tailwind CSS</li></ul>
+      <p class="actions">
+        <button class="btn" data-case="arena" aria-haspopup="dialog">How I built it</button>
+        <a class="btn ghosted" href="https://contest-arena-ih.web.app" target="_blank" rel="noopener">Live site</a>
+      </p>
+      <p class="also">Also live: <a href="https://fresh-ness.vercel.app" target="_blank" rel="noopener">Fresh-Ness</a>, which tracks groceries and expiry dates.</p>
+    </div></div>
+  </section>
+
+  <section id="skills" class="scene skills" data-shape="atom" data-side="right">
+    <div class="ground" aria-hidden="true"><span class="ghost">Stack</span></div>
+    <div class="inner"><div class="copy">
+      <h2>The whole stack, not a slice of it</h2>
+      <dl>
+        <div><dt>Frontend</dt><dd>React, Next.js, TypeScript, Tailwind CSS, Redux, Zustand, Framer Motion</dd></div>
+        <div><dt>Backend</dt><dd>Node.js, NestJS, Express, REST APIs, authentication, Prisma, TypeORM</dd></div>
+        <div><dt>Database</dt><dd>PostgreSQL, MongoDB, Redis, Supabase</dd></div>
+        <div><dt>Cloud</dt><dd>Docker, AWS, Vercel, Nginx, GitHub Actions, CI/CD, monitoring</dd></div>
+      </dl>
+      <p class="also">Exploring now: LLM applications, system design and scalable backend architecture.</p>
+    </div></div>
+  </section>
+
+  <section id="experience" class="scene experience" data-shape="stairs" data-side="left">
+    <div class="ground" aria-hidden="true"><span class="ghost">Climb</span></div>
+    <div class="inner"><div class="copy">
+      <h2>Three teams, one direction</h2>
+      <ol class="jobs">
+        <li><h3>Full-stack engineer, Scopioe</h3><p class="when">2025 to present</p><p>Leading development and architecture for client projects and digital products.</p></li>
+        <li><h3>Software engineer, Dowell Research Singapore</h3><p class="when">2024 to 2025</p><p>Enterprise applications and internal tools.</p></li>
+        <li><h3>Intern software engineer, Imrans Lab</h3><p class="when">2022 to 2023</p><p>Web applications, built with cross-functional teams.</p></li>
+      </ol>
+      <p class="also">BSc in Computer Science and Engineering, American International University-Bangladesh, 2018 to 2022.</p>
+    </div></div>
+  </section>
+
+  <section id="process" class="scene process" data-shape="rocket" data-side="right">
+    <div class="ground" aria-hidden="true"><span class="ghost">Launch</span></div>
+    <div class="inner"><div class="copy">
+      <h2>From idea to production</h2>
+      <ol class="steps">
+        <li><b>Research</b> Understand the problem deeply.</li>
+        <li><b>Architecture</b> Design a solution that scales.</li>
+        <li><b>Development</b> Write clean, efficient code.</li>
+        <li><b>Testing</b> Check quality and performance.</li>
+        <li><b>Deployment</b> Ship to production with confidence.</li>
+      </ol>
+    </div></div>
+  </section>
+
+  <section id="contact" class="scene contact" data-shape="plane" data-side="left">
+    <div class="ground" aria-hidden="true"><span class="ghost">Hello</span></div>
+    <div class="inner"><div class="copy">
+      <h2>Let's build something together</h2>
+      <p>Have a project in mind, or a team that needs an engineer? I usually reply within a day.</p>
+      <form id="form">
+        <div class="pair">
+          <label for="f-name">Name<input id="f-name" name="name" autocomplete="name" required maxlength="100"></label>
+          <label for="f-email">Email<input id="f-email" name="email" type="email" autocomplete="email" required maxlength="200"></label>
+        </div>
+        <label for="f-message">Message<textarea id="f-message" name="message" rows="3" required maxlength="4000"></textarea></label>
+        <p class="actions"><button class="btn" type="submit">Send message</button></p>
+        <p id="form-note" role="status"></p>
+      </form>
+      <footer>
+        <a href="mailto:zayedutsho@gmail.com">zayedutsho@gmail.com</a>
+        <a href="https://github.com/zayedutsho" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://www.linkedin.com/in/md-rifat-al-jayed-utsho/" target="_blank" rel="noopener">LinkedIn</a>
+      </footer>
+    </div></div>
+  </section>
+</main>
+
+<dialog id="case" aria-labelledby="case-title">
+  <div class="case-head"><h2 id="case-title"></h2><button class="btn" id="case-close">Close</button></div>
+  <p id="case-intro"></p>
+  <div id="case-body"></div>
+</dialog>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
