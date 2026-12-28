@@ -5,7 +5,7 @@ import Lenis from 'lenis';
 gsap.registerPlugin(ScrollTrigger);
 
 export function startMotion(calm: boolean) {
-  if (calm) return { pause() {}, resume() {} };
+  if (calm) return { pause() {}, resume() {}, refresh() {} };
 
   const lenis = new Lenis({ lerp: 0.11, anchors: true });
   lenis.on('scroll', ScrollTrigger.update);
@@ -26,7 +26,9 @@ export function startMotion(calm: boolean) {
   });
 
   headline();
-  return { pause: () => lenis.stop(), resume: () => lenis.start() };
+  // Section heights change when the web fonts arrive.
+  document.fonts.ready.then(() => ScrollTrigger.refresh());
+  return { pause: () => lenis.stop(), resume: () => lenis.start(), refresh: () => ScrollTrigger.refresh() };
 }
 
 /** The headline's letters stretch open near the pointer, using the font's width axis. */

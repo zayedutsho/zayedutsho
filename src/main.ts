@@ -16,6 +16,7 @@ const motion = startMotion(calm);
   } catch (error) {
     console.warn('3D stage unavailable, showing the photo instead.', error);
     root.classList.add('no3d');
+    motion.refresh();
   }
 })();
 
