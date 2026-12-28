@@ -13,10 +13,11 @@ export function startMotion(calm: boolean) {
   gsap.ticker.lagSmoothing(0);
 
   // Depth sandwich: the giant word drifts behind the cubes, the copy in front.
+  gsap.set('.ghost', { translate: 'none' });
   gsap.utils.toArray<HTMLElement>('.scene').forEach((scene, i) => {
     gsap.fromTo(scene.querySelector('.ghost'),
-      { xPercent: i % 2 ? 14 : -14, y: '-12vh' },
-      { xPercent: i % 2 ? -14 : 14, y: '70vh', ease: 'none', scrollTrigger: { trigger: scene, start: i ? 'top bottom' : 'top top', end: 'bottom top', scrub: true } });
+      { xPercent: i % 2 ? -42 : -58, yPercent: -50, y: '-12vh' },
+      { xPercent: i % 2 ? -58 : -42, yPercent: -50, y: '70vh', ease: 'none', scrollTrigger: { trigger: scene, start: i ? 'top bottom' : 'top top', end: 'bottom top', scrub: true } });
     if (!i) return;
     gsap.from(scene.querySelector('.copy')!.children, {
       y: 56, opacity: 0, duration: 0.9, stagger: 0.07, ease: 'power3.out', clearProps: 'transform,opacity',
