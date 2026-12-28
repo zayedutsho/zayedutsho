@@ -29,22 +29,22 @@ export const cases: Record<string, Case> = {
   },
   gearup: {
     title: 'GearUp',
-    intro: 'A REST backend with customer, provider and admin roles, covering the rental lifecycle from listing through payment to review.',
+    intro: 'The REST API behind GearGo, with customer, provider and admin roles, built on Express, Prisma and PostgreSQL.',
     notes: [
       {
-        title: 'Double-charging on webhook replays',
-        problem: 'Stripe retries webhooks, so the same completed checkout could arrive several times and credit the rental again.',
-        solution: 'Every event id is written to a table inside the same transaction that fulfils the order. A replay hits the unique constraint, rolls back, and still returns 200 so Stripe stops retrying.',
+        title: 'Trusting Stripe, not the browser',
+        problem: "A success page in the browser proves nothing: anyone can open its address without paying.",
+        solution: 'Orders are confirmed by a Stripe webhook whose signature is verified first. The payment and its rental are then updated in one transaction, so they change together or not at all.',
       },
       {
-        title: 'Overlapping rentals on the same item',
-        problem: 'Two customers booking the same dates could both pass an availability check before either order committed.',
-        solution: 'Availability moved into a PostgreSQL exclusion constraint over a date range. The database rejects the overlap and the API returns a clean 409.',
+        title: 'Paying for the same order twice',
+        problem: 'A customer could return to an order that was already paid and start checkout again.',
+        solution: 'The API checks the payment status before it creates a Stripe session, and answers a paid order with a clear 409 conflict.',
       },
       {
-        title: 'Refresh tokens that survive a leak',
-        problem: 'If a long-lived refresh token leaks, an attacker holds a valid session until it expires.',
-        solution: 'Each refresh issues a new token and retires the old one. Presenting a retired token invalidates the whole family and forces a new sign-in.',
+        title: 'Prices that change after booking',
+        problem: 'Providers edit their prices, but an existing order has to keep the price the customer agreed to.',
+        solution: 'Each rental item stores its own price per day when the order is created, in the same transaction as the order itself.',
       },
     ],
   },
