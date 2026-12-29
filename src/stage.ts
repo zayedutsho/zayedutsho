@@ -33,7 +33,10 @@ export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progres
 
   const cat = new Cat();
   const kittens = panelsOf().map(() => ({ cat: new Cat(true), x: 0, pop: 0, yaw: -0.4 }));
-  world.add(cat.root, ...kittens.map((k) => k.cat.root));
+  // One more kitten sits on the headline and rides along when the word is stretched.
+  const percher = new Cat(true), seatEl = document.querySelector<HTMLElement>('.frame')!, notEl = document.querySelector<HTMLElement>('.not')!, titleEl = document.querySelector<HTMLElement>('.hello h1')!;
+  let perched = 0, perchHop = -9;
+  world.add(cat.root, percher.root, ...kittens.map((k) => k.cat.root));
 
   const strip = document.querySelector<HTMLElement>('.walkway')!, pond = document.querySelector<HTMLElement>('.pond')!, ledge = document.querySelector<HTMLElement>('.skills')!;
   const toys = document.querySelector<HTMLElement>('.toys')!, bubble = document.querySelector<HTMLElement>('#bubble')!;
@@ -63,6 +66,9 @@ export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progres
     if (kind === 'shades') { jumpAt = now(); say(cat.wear() ? 'Ready for code review.' : 'Back to work.'); }
   };
 
+  addEventListener('say', (e) => { if (here) { jumpAt = now(); say((e as CustomEvent<string>).detail, 2.6); } });
+  addEventListener('wave', () => { perchHop = now(); });
+
   addEventListener('click', (e) => {
     if (!here || (e.target as Element).closest('a, button, input, textarea, label, dialog')) return;
     if (Math.abs(e.clientX - x) < size * 0.45 && e.clientY < ground && e.clientY > ground - size * 1.1) { if (power.active) surge(); else { jumpAt = now(); say('Meow!'); } }
@@ -88,10 +94,10 @@ export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progres
 
     const phone = W <= 760, floor = H * (phone ? 0.68 : 0.77);
     const out = smoothstep(walk.x, 0, W * 0.5);
-    const big = phone ? clamp((H * 0.68 - 354) / 1.08, 110, W * 0.74) : Math.min(H * 0.52, W * 0.34), little = phone ? 104 : clamp(H * 0.2, 120, 210);
+    const big = phone ? clamp((H * 0.68 - 388) / 1.08, 100, W * 0.74) : Math.min(H * 0.52, W * 0.34), little = phone ? 104 : clamp(H * 0.2, 120, 210);
     size = onStrip ? lerp(big, little, out) * (1 - power.state.level * (1 - out) * (phone ? 0.2 : 0.3)) : little * 1.1;
     ground = onStrip ? floor + Math.min(0, r.bottom - H) + size * 0.045 : p.top + 4;
-    const home = onStrip ? lerp(W * (phone ? 0.5 : 0.7), W * (phone ? 0.36 : 0.3), out) : W * (W <= 900 ? 0.72 : 0.56);
+    const home = onStrip ? lerp(W * (phone ? 0.6 : 0.7), W * (phone ? 0.36 : 0.3), out) : W * (W <= 900 ? 0.72 : 0.56);
     if (!wasHere) { x = onStrip ? (walk.x > W ? home : W + size) : -size; lastWalk = walk.x; }
     // The cat waits in the wings until the loading screen opens.
     if (onStrip && walk.x < W * 0.2 && document.documentElement.classList.contains('loading')) x = W + size;
@@ -157,6 +163,17 @@ export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progres
       k.cat.phase = cat.phase * 1.7 + i * 1.3;
       k.cat.pose({ x: k.x, y: -ground, size: s * k.pop, yaw: k.yaw, sit, stride, power: level, lift: lift * 0.5, time: t + i * 0.83, lookX: Math.sin(t * 0.7 + i * 2) * 0.25, lookY: 0.12, jump: jump * 0.5 + Math.sin(clamp(k.pop, 0, 1) * Math.PI) * 0.35, peck: 0, swish: 0.4 });
     });
+
+    const title = titleEl.getBoundingClientRect(), up = onStrip && title.right > 0 && title.bottom > 0;
+    percher.root.visible = up;
+    if (up) {
+      const opened = !document.documentElement.classList.contains('loading');
+      perched = opened ? Math.min(3, perched + dt) : 0;
+      const pop = smoothstep(perched, 1.6, 2.1), seat = (phone ? notEl : seatEl).getBoundingClientRect(), s = phone ? 46 : clamp(W * 0.052, 58, 92);
+      const leap = clamp((now() - perchHop) / 0.6, 0, 1), px = seat.right - s * 0.55, py = seat.top + s * (phone ? 0.26 : 0.05);
+      percher.root.visible = pop > 0.02;
+      if (pop > 0.02) percher.pose({ x: px, y: -py, size: s * pop, yaw: FRONT + 0.3, sit: true, stride: 0, power: level, lift: 0, time: t + 2.1, lookX: clamp((mouse.x - px) / W, -0.6, 0.6) * 1.3, lookY: clamp((py - mouse.y) / H, -0.4, 0.4) * 0.7, jump: Math.sin(pop * Math.PI) * 0.5 + 4 * leap * (1 - leap) * 0.9, peck: 0, swish: 0.5 });
+    }
 
     if (onStrip && walk.length) {
       const count = power.collect({ t, dt, x, ground, size, dir, W, H }, walk.x, walk.length, W * (phone ? 0.36 : 0.3), Math.abs(slow) < 5500 && !prey);
