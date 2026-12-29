@@ -6,22 +6,22 @@ const root = document.documentElement;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const can3d = !calm && !!document.createElement('canvas').getContext('webgl2');
 
-// The page is complete without 3D: .flight only upgrades the project list.
-root.classList.add(can3d ? 'flight' : 'no3d');
+// The page is complete without the cat: .walk only turns the list sideways.
+if (can3d) root.classList.add('walk');
 const motion = startMotion(calm);
 
-const flatten = () => {
-  root.classList.replace('flight', 'no3d');
-  document.querySelectorAll<HTMLElement>('.work article').forEach((a) => a.removeAttribute('style'));
-  motion.refresh();
-};
+const settle = () => { root.classList.remove('walk'); motion.refresh(); };
 if (can3d) {
-  addEventListener('stage-lost', flatten);
-  import('./stage').then(({ createStage }) => createStage(document.querySelector('#stage')!)).catch((error) => {
-    console.warn('3D stage unavailable, showing the plain list instead.', error);
-    flatten();
-  });
+  addEventListener('stage-lost', settle);
+  Promise.all([import('./stage'), import('./toys')])
+    .then(([{ createStage }, { startToys }]) => startToys(createStage(document.querySelector('#stage')!, motion.walk)))
+    .catch((error) => { console.warn('The cat could not load, showing a plain list instead.', error); settle(); });
 }
+
+const clock = document.querySelector('#clock')!;
+const tell = () => (clock.textContent = `${new Intl.DateTimeFormat('en', { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit' }).format(new Date())} in Bangladesh`);
+tell();
+setInterval(tell, 15000);
 
 const dialog = document.querySelector<HTMLDialogElement>('#case')!;
 const text = (tag: string, value: string) => Object.assign(document.createElement(tag), { textContent: value });
