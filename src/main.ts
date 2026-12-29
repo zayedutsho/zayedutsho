@@ -1,5 +1,6 @@
 import { cases } from './cases';
 import { startContact } from './contact';
+import { startLoader } from './loader';
 import { startMotion } from './motion';
 
 const root = document.documentElement;
@@ -11,18 +12,25 @@ if (can3d) root.classList.add('walk');
 const motion = startMotion(calm);
 
 const settle = () => { root.classList.remove('walk'); motion.refresh(); };
+const tasks: Promise<unknown>[] = [document.fonts.ready, new Promise((done) => (document.readyState === 'complete' ? done(0) : addEventListener('load', done, { once: true })))];
+let sculpted = can3d ? 0 : 1;
 if (can3d) {
   addEventListener('stage-lost', settle);
-  Promise.all([import('./stage'), import('./toys'), import('./skills'), import('./ask')])
-    .then(([{ createStage }, { startToys }, { startSkills }, { startAsk }]) => {
-      const stage = createStage(document.querySelector('#stage')!, motion.walk);
+  const track = <T,>(part: Promise<T>) => { tasks.push(part); return part; };
+  tasks.push(Promise.all([track(import('./stage')), track(import('./toys')), track(import('./skills')), track(import('./ask'))])
+    .then(async ([{ createStage }, { startToys }, { startSkills }, { startAsk }]) => {
+      const stage = await createStage(document.querySelector('#stage')!, motion.walk, (share) => (sculpted = share));
       startToys(stage);
       startAsk(stage.quip, stage.surge);
       startSkills();
       motion.refresh();
+      return stage.drawn;
     })
-    .catch((error) => { console.warn('The cat could not load, showing a plain list instead.', error); settle(); });
+    .catch((error) => { console.warn('The cat could not load, showing a plain list instead.', error); sculpted = 1; settle(); }));
 }
+(window as unknown as { booted: boolean }).booted = true;
+motion.pause();
+startLoader(calm, tasks, () => sculpted).then(() => { motion.resume(); motion.enter(); });
 
 document.querySelectorAll('.jobs details').forEach((d) => d.addEventListener('toggle', () => motion.refresh()));
 
