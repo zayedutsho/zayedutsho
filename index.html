@@ -59,7 +59,7 @@
           </div>
         </article>
 
-        <article class="slide" style="--h:.8;--r:1.36;--field:#ff8a5c">
+        <article class="slide" id="gearup" style="--h:.8;--r:1.36;--field:#ff8a5c">
           <div class="panel">
             <img src="/work/gearup-2.jpg" alt="" width="1440" height="900" style="--x:40%;--y:-14%;--w:74%;--t:6deg">
             <img src="/work/gearup.jpg" alt="GearUp payment service source code" width="1440" height="900" style="--x:7%;--y:26%;--w:80%;--t:-3deg">
@@ -72,7 +72,7 @@
           </div>
         </article>
 
-        <article class="slide" style="--h:.9;--r:1.4;--field:#bfe3ff">
+        <article class="slide" id="spillrx" style="--h:.9;--r:1.4;--field:#bfe3ff">
           <div class="panel">
             <img src="/work/spillrx-wide.jpg" alt="SpillRx home page, a prescription drug community" width="1440" height="464" style="--x:6%;--y:24%;--w:92%;--t:-4deg">
             <img src="/work/spillrx.jpg" alt="" width="1440" height="522" style="--x:30%;--y:62%;--w:76%;--t:5deg">
@@ -85,7 +85,7 @@
           </div>
         </article>
 
-        <article class="slide" style="--h:1;--r:1.25;--field:#d8ccff">
+        <article class="slide" id="arena" style="--h:1;--r:1.25;--field:#d8ccff">
           <div class="panel">
             <img src="/work/arena-2.jpg" alt="" width="1440" height="900" style="--x:34%;--y:-8%;--w:78%;--t:5deg">
             <img src="/work/arena.jpg" alt="Contest Arena home page reading Compete, Create, Celebrate" width="1440" height="900" style="--x:7%;--y:33%;--w:80%;--t:-4deg">
@@ -103,13 +103,19 @@
           <a class="under" href="https://github.com/zayedutsho" target="_blank" rel="noopener">More on GitHub</a>
         </div>
       </div>
+      <nav class="trail" aria-label="Projects">
+        <a href="#work"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16.5" rx="5.6" ry="4.7"/><ellipse cx="4.4" cy="11" rx="2.2" ry="2.9"/><ellipse cx="9" cy="6.4" rx="2.3" ry="3.1"/><ellipse cx="15" cy="6.4" rx="2.3" ry="3.1"/><ellipse cx="19.6" cy="11" rx="2.2" ry="2.9"/></svg><span>GearGo</span></a>
+        <a href="#gearup"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16.5" rx="5.6" ry="4.7"/><ellipse cx="4.4" cy="11" rx="2.2" ry="2.9"/><ellipse cx="9" cy="6.4" rx="2.3" ry="3.1"/><ellipse cx="15" cy="6.4" rx="2.3" ry="3.1"/><ellipse cx="19.6" cy="11" rx="2.2" ry="2.9"/></svg><span>GearUp</span></a>
+        <a href="#spillrx"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16.5" rx="5.6" ry="4.7"/><ellipse cx="4.4" cy="11" rx="2.2" ry="2.9"/><ellipse cx="9" cy="6.4" rx="2.3" ry="3.1"/><ellipse cx="15" cy="6.4" rx="2.3" ry="3.1"/><ellipse cx="19.6" cy="11" rx="2.2" ry="2.9"/></svg><span>SpillRx</span></a>
+        <a href="#arena"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16.5" rx="5.6" ry="4.7"/><ellipse cx="4.4" cy="11" rx="2.2" ry="2.9"/><ellipse cx="9" cy="6.4" rx="2.3" ry="3.1"/><ellipse cx="15" cy="6.4" rx="2.3" ry="3.1"/><ellipse cx="19.6" cy="11" rx="2.2" ry="2.9"/></svg><span>Contest Arena</span></a>
+      </nav>
     </div>
   </section>
 
   <section id="about" class="about">
-    <h2><span>I'm</span> <img src="/portrait.webp" alt="" width="1050" height="1400"> Zayed<span>, a</span> full-stack engineer <span>in Bangladesh.</span></h2>
+    <h2><span>I'm</span> <img src="/zayed-face.webp" alt="" width="460" height="249"> Zayed<span>, a</span> full-stack engineer <span>in Bangladesh.</span></h2>
     <div class="story">
-      <img src="/portrait.webp" alt="Zayed Utsho in a black hoodie, arms crossed" width="1050" height="1400" loading="lazy">
+      <figure class="me"><img src="/zayed.webp" alt="Zayed Utsho in a black cable-knit sweater, taking a mirror photo with a phone" width="900" height="1664" loading="lazy"></figure>
       <div>
         <p class="big">I've been building for the web since 2022. I like turning complicated problems into simple products, and staying with them from the first schema to launch day.</p>
         <ol class="jobs">
@@ -137,7 +143,7 @@
   <section id="contact" class="contact">
     <div>
       <h2>Got a role or a project? Write to me.</h2>
-      <p><a class="under mail" href="mailto:zayedutsho@gmail.com">zayedutsho@gmail.com</a></p>
+      <p><a class="under mail" href="mailto:zayedutsho@gmail.com">zayedutsho@gmail.com</a> <button class="copy" type="button" id="copy">Copy</button></p>
       <p class="links"><a href="https://www.linkedin.com/in/md-rifat-al-jayed-utsho/" target="_blank" rel="noopener">LinkedIn</a> <a href="https://github.com/zayedutsho" target="_blank" rel="noopener">GitHub</a> <a href="https://fresh-ness.vercel.app" target="_blank" rel="noopener">Fresh-Ness, a side project</a></p>
       <p class="avail">I'm available for full-time roles, and I usually reply within a day.</p>
     </div>
@@ -156,6 +162,7 @@
   <div class="case-head"><h2 id="case-title"></h2><button class="pill" id="case-close">Close</button></div>
   <p id="case-intro"></p>
   <div id="case-body"></div>
+  <button class="next" id="case-next"></button>
 </dialog>
 
 <script type="module" src="/src/main.ts"></script>
