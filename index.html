@@ -75,6 +75,7 @@ setTimeout(function () { if (!window.booted) document.documentElement.classList.
 
 <canvas id="stage" aria-hidden="true"></canvas>
 <p id="bubble" role="status"></p>
+<button id="stop" type="button"><i></i><span>Stop the tour</span></button>
 
 <main>
   <section id="home" class="walkway" aria-label="Introduction and work">
@@ -83,8 +84,9 @@ setTimeout(function () { if (!window.booted) document.documentElement.classList.
       <div class="strip">
         <div class="slide hello">
           <p class="hi">Hi! I'm Zayed</p>
-          <h1>I engineer products, not just websites.</h1>
-          <p class="how">Scroll to walk the cat through my work. <span>Find all seven star balls on the way.</span></p>
+          <h1><span class="word"><span>I</span></span> <span class="word"><span>engineer</span></span> <span class="keep"><span class="box"><span class="word"><span>products</span></span><span class="frame" aria-hidden="true"><i></i><i></i><i></i><b class="size"></b></span><button class="grip" type="button" aria-label="Stretch the word products"></button></span><span class="word"><span>,</span></span></span> <span class="word not"><span>not</span></span> <span class="word"><span>just</span></span> <span class="keep"><button class="lint" type="button" aria-describedby="lint-tip"><span class="word"><span>websites</span></span></button><span class="word"><span>.</span></span><span class="tip" id="lint-tip" role="tooltip">Warning: undersells it. Click to fix.</span></span></h1>
+          <p class="role">Full-stack engineer in Bangladesh. I build rental, health and contest platforms from database to interface.</p>
+          <p class="cta"><button class="pill tour" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12.5-7.5z"/></svg>Take the tour</button> <a class="under" href="#work">See the work</a></p>
           <img class="catpic" src="/cat.webp" alt="" width="900" height="885" loading="lazy">
         </div>
 

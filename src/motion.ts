@@ -1,13 +1,14 @@
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
+import { say } from './hero';
 
 gsap.registerPlugin(ScrollTrigger);
 export type Walk = { x: number; length: number };
 
 export function startMotion(calm: boolean) {
   const walk: Walk = { x: 0, length: 0 };
-  if (calm) return { walk, pause() {}, resume() {}, refresh() {}, enter() {} };
+  if (calm) return { walk, pause() {}, resume() {}, refresh() {}, enter() {}, tour() {} };
 
   const root = document.documentElement;
   const section = document.querySelector<HTMLElement>('.walkway')!, strip = document.querySelector<HTMLElement>('.strip')!;
@@ -84,12 +85,43 @@ export function startMotion(calm: boolean) {
     if (length && (r.left < 0 || r.right > innerWidth + 40)) lenis.scrollTo(along(slide), { duration: 0.9 });
   }));
 
-  const title = document.querySelector<HTMLElement>('.hello h1')!;
-  title.innerHTML = title.textContent!.split(' ').map((w) => `<span class="word"><span>${w}</span></span>`).join(' ');
   // The headline waits for the loading screen to open.
   const intro = gsap.timeline({ paused: true, delay: 0.25 });
   intro.from('.word > span', { yPercent: 115, rotate: 5, duration: 0.9, stagger: 0.07, ease: 'power4.out' }, 0);
-  intro.from('.hello .hi, .hello .how', { y: 24, opacity: 0, duration: 0.8, stagger: 0.45, ease: 'power3.out' }, 0);
+  intro.from('.hello .hi, .hello .role, .hello .cta', { y: 24, opacity: 0, duration: 0.8, stagger: 0.25, ease: 'power3.out', clearProps: 'transform,opacity' }, 0);
+  intro.from('.frame', { scaleX: 0, scaleY: 0.1, transformOrigin: '0 0', duration: 0.6, ease: 'power3.inOut' }, 0.85);
+  intro.from('.grip', { scale: 0, duration: 0.5, ease: 'back.out(3)' }, 1.35);
+
+  // The tour walks the cat past every project; any input hands control back.
+  const stop = document.querySelector<HTMLButtonElement>('#stop')!;
+  const lines: Record<string, string> = { work: 'GearGo rents out outdoor gear.', gearup: 'The real code behind GearGo.', spillrx: 'Honest talk, no real names.', arena: 'Here, standings update live.' };
+  let trip = 0;
+  const halt = () => { if (!root.classList.contains('touring')) return; trip++; root.classList.remove('touring'); lenis.scrollTo(scrollY, { immediate: true }); };
+  const tour = async () => {
+    const id = ++trip, off = () => id !== trip;
+    const go = (to: number | HTMLElement, duration: number) => new Promise<void>((done) => lenis.scrollTo(to, { duration, easing: (t) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2), onComplete: () => done() }));
+    const wait = (s: number) => new Promise((done) => setTimeout(done, s * 1000));
+    root.classList.add('touring');
+    stop.focus({ preventScroll: true });
+    for (const slide of strip.querySelectorAll<HTMLElement>('article')) {
+      await go(along(slide), 3.2);
+      if (off()) return;
+      say(lines[slide.id]);
+      await wait(2.4);
+      if (off()) return;
+    }
+    await go(section.offsetTop + length, 3);
+    if (off()) return;
+    await wait(7);
+    if (off()) return;
+    await go(document.querySelector<HTMLElement>('#about')!, 2);
+    if (!off()) halt();
+  };
+  stop.addEventListener('click', halt);
+  ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((type) => addEventListener(type, (e) => {
+    if ((e as KeyboardEvent).key !== 'Tab' && !stop.contains(e.target as Node)) halt();
+  }, { passive: true }));
+  gsap.ticker.add(() => { if (length) stop.style.setProperty('--p', (walk.x / length).toFixed(4)); });
   // The energy wave blows the headline apart, and it settles back.
   addEventListener('wave', (e) => {
     if (walk.x > innerWidth * 0.4) return;
@@ -102,5 +134,5 @@ export function startMotion(calm: boolean) {
     gsap.from(el, { y: 40, opacity: 0, duration: 0.9, ease: 'power3.out', clearProps: 'transform,opacity', scrollTrigger: { trigger: el, start: 'top 92%', once: true } }));
   gsap.fromTo('.about > h2:first-child img', { width: '.84em' }, { width: '1.55em', ease: 'none', scrollTrigger: { trigger: '.about > h2:first-child', start: 'top 85%', end: 'top 35%', scrub: true } });
 
-  return { walk, pause: () => lenis.stop(), resume: () => lenis.start(), enter: () => { intro.play(); }, refresh: () => { strip.style.transform = ''; measure(); } };
+  return { walk, tour, pause: () => lenis.stop(), resume: () => lenis.start(), enter: () => { intro.play(); }, refresh: () => { strip.style.transform = ''; measure(); } };
 }

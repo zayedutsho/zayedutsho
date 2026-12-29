@@ -1,5 +1,6 @@
 import { cases } from './cases';
 import { startContact } from './contact';
+import { startHero } from './hero';
 import { startLoader } from './loader';
 import { startMotion } from './motion';
 
@@ -9,7 +10,9 @@ const can3d = !calm && !!document.createElement('canvas').getContext('webgl2');
 
 // The page is complete without the cat: .walk only turns the list sideways.
 if (can3d) root.classList.add('walk');
+startHero(calm);
 const motion = startMotion(calm);
+document.querySelector('.tour')!.addEventListener('click', () => motion.tour());
 
 const settle = () => { root.classList.remove('walk'); motion.refresh(); };
 const tasks: Promise<unknown>[] = [document.fonts.ready, new Promise((done) => (document.readyState === 'complete' ? done(0) : addEventListener('load', done, { once: true })))];
