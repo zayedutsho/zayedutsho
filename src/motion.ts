@@ -88,9 +88,9 @@ export function startMotion(calm: boolean) {
   gsap.from('.word > span', { yPercent: 115, rotate: 5, duration: 0.9, stagger: 0.07, ease: 'power4.out' });
   gsap.from('.hello .hi, .hello .how', { y: 24, opacity: 0, duration: 0.8, stagger: 0.45, ease: 'power3.out' });
   gsap.fromTo('.me img', { yPercent: 7 }, { yPercent: -1, ease: 'none', scrollTrigger: { trigger: '.me', start: 'top bottom', end: 'bottom 60%', scrub: true } });
-  gsap.utils.toArray<HTMLElement>('.about > h2, .story > *, .jobs li, .skills h2, .contact > *').forEach((el) =>
+  gsap.utils.toArray<HTMLElement>('.about > h2:first-child, .story > *, .jobs > li, .sub, .help li, .questions, .skills h2, .contact > *').forEach((el) =>
     gsap.from(el, { y: 40, opacity: 0, duration: 0.9, ease: 'power3.out', clearProps: 'transform,opacity', scrollTrigger: { trigger: el, start: 'top 92%', once: true } }));
-  gsap.fromTo('.about > h2 img', { width: '.84em' }, { width: '1.55em', ease: 'none', scrollTrigger: { trigger: '.about > h2', start: 'top 85%', end: 'top 35%', scrub: true } });
+  gsap.fromTo('.about > h2:first-child img', { width: '.84em' }, { width: '1.55em', ease: 'none', scrollTrigger: { trigger: '.about > h2:first-child', start: 'top 85%', end: 'top 35%', scrub: true } });
 
   return { walk, pause: () => lenis.stop(), resume: () => lenis.start(), refresh: () => { strip.style.transform = ''; measure(); } };
 }

@@ -13,14 +13,18 @@ const motion = startMotion(calm);
 const settle = () => { root.classList.remove('walk'); motion.refresh(); };
 if (can3d) {
   addEventListener('stage-lost', settle);
-  Promise.all([import('./stage'), import('./toys'), import('./skills')])
-    .then(([{ createStage }, { startToys }, { startSkills }]) => {
-      startToys(createStage(document.querySelector('#stage')!, motion.walk));
+  Promise.all([import('./stage'), import('./toys'), import('./skills'), import('./ask')])
+    .then(([{ createStage }, { startToys }, { startSkills }, { startAsk }]) => {
+      const stage = createStage(document.querySelector('#stage')!, motion.walk);
+      startToys(stage);
+      startAsk(stage.quip);
       startSkills();
       motion.refresh();
     })
     .catch((error) => { console.warn('The cat could not load, showing a plain list instead.', error); settle(); });
 }
+
+document.querySelectorAll('.jobs details').forEach((d) => d.addEventListener('toggle', () => motion.refresh()));
 
 const clock = document.querySelector('#clock')!;
 const tell = () => (clock.textContent = `${new Intl.DateTimeFormat('en', { timeZone: 'Asia/Dhaka', hour: 'numeric', minute: '2-digit' }).format(new Date())} in Bangladesh`);
