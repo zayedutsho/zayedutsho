@@ -33,17 +33,22 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
   const kittens = panelsOf().map(() => ({ cat: new Cat(true), x: 0, pop: 0, yaw: -0.4 }));
   world.add(cat.root, ...kittens.map((k) => k.cat.root));
 
-  const strip = document.querySelector<HTMLElement>('.walkway')!, pond = document.querySelector<HTMLElement>('.pond')!;
+  const strip = document.querySelector<HTMLElement>('.walkway')!, pond = document.querySelector<HTMLElement>('.pond')!, ledge = document.querySelector<HTMLElement>('.skills')!;
   const toys = document.querySelector<HTMLElement>('.toys')!, bubble = document.querySelector<HTMLElement>('#bubble')!;
   const panels = panelsOf();
 
   const mouse = { x: innerWidth * 0.4, y: innerHeight * 0.4 };
-  addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true });
+  addEventListener('pointermove', (e) => {
+    const on = here && !document.querySelector('dialog[open]') && Math.abs(e.clientX - x) < size * 0.4 && e.clientY < ground && e.clientY > ground - size * 1.1;
+    if (on && !e.buttons) rub = Math.min(2.2, rub + Math.hypot(e.clientX - mouse.x, e.clientY - mouse.y) / size * 0.8);
+    if (on !== over) { over = on; document.documentElement.classList.toggle('petting', on); }
+    mouse.x = e.clientX; mouse.y = e.clientY;
+  }, { passive: true });
 
   let x = -200, yaw = -0.4, stride = 0, lookX = 0, lookY = 0, dir = 1, size = 200, ground = 0, lastWalk = 0, slow = 0;
   let jumpAt = -9, spin = 0, peckAt = -9, buzz = 0, talkUntil = 0, bugs = 0, here = false;
   type Prey = { kind: Toy; el: HTMLElement; x: number; ready: boolean };
-  let prey = null as Prey | null, still = 0;
+  let prey = null as Prey | null, still = 0, lastSpot = '', rub = 0, bliss = 0, heartAt = 0, over = false, hinted = false;
   const now = () => performance.now() / 1000;
   const say = (text: string) => { bubble.textContent = text; bubble.classList.add('on'); talkUntil = now() + 2.2; };
 
@@ -62,11 +67,13 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
   renderer.setAnimationLoop((ms) => {
     const dt = Math.min(0.05, (ms - then) / 1000), t = ms / 1000;
     then = ms;
-    const r = strip.getBoundingClientRect(), p = pond.getBoundingClientRect();
-    const onStrip = r.bottom > 0, onPond = !onStrip && p.top < H + 40;
-    const wasHere = here;
+    const r = strip.getBoundingClientRect(), atEnd = pond.getBoundingClientRect().top < H + 40;
+    const p = (atEnd ? pond : ledge).getBoundingClientRect();
+    const onStrip = r.bottom > 0, onPond = !onStrip && p.top < H + 40 && p.top > 72;
     here = onStrip || onPond;
-    toys.classList.toggle('away', !here);
+    const spot = onStrip ? 'walk' : !onPond ? '' : atEnd ? 'pond' : 'ledge', wasHere = spot === lastSpot;
+    lastSpot = spot;
+    toys.classList.toggle('away', !here || (spot === 'ledge' && p.top < H * 0.45));
     canvas.style.visibility = here ? 'visible' : 'hidden';
     if (!here) { bubble.classList.remove('on'); prey?.el.remove(); prey = null; return; }
 
@@ -76,7 +83,7 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
     size = onStrip ? lerp(big, little, out) : little * 1.1;
     ground = onStrip ? floor + Math.min(0, r.bottom - H) + size * 0.045 : p.top + 4;
     const home = onStrip ? lerp(W * (phone ? 0.5 : 0.7), W * (phone ? 0.36 : 0.3), out) : W * (W <= 900 ? 0.72 : 0.56);
-    if (!wasHere) { x = onStrip ? (walk.x > W ? home : W + size) : home; lastWalk = walk.x; }
+    if (!wasHere) { x = onStrip ? (walk.x > W ? home : W + size) : -size; lastWalk = walk.x; }
 
     // Walking speed comes from the scroll, or from chasing a toy.
     const scrolled = (walk.x - lastWalk) / Math.max(dt, 0.001);
@@ -87,7 +94,7 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
     x += clamp((goal - x) * (1 - Math.exp(-dt * 7)), -pace, pace);
     const own = (x - before) / Math.max(dt, 0.001), speed = slow + own * (Math.abs(own) > size * 0.1 ? 1 : 0);
     if (Math.abs(speed) > size * 0.18) dir = Math.sign(speed);
-    const moving = onStrip || prey ? smoothstep(Math.abs(speed), size * 0.05, size * 0.7) : 0;
+    const moving = smoothstep(Math.abs(speed), size * 0.05, size * 0.7);
     stride += (moving - stride) * (1 - Math.exp(-dt * 10));
     cat.phase += Math.min(Math.abs(speed), size * 6) * dt / size * 5.2;
     // Left alone for a moment, a cat sits down.
@@ -96,7 +103,7 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
     if (prey?.ready && Math.abs(goal - x) < size * 0.12) { prey.el.remove(); got(prey.kind); prey = null; }
 
     const resting = onStrip ? (1 - out) * (1 - stride) : 0;
-    const sit = !prey && now() - peckAt > 0.6 && (onStrip ? resting > 0.72 || still > 2.4 : true);
+    const sit = !prey && now() - peckAt > 0.6 && (onStrip ? resting > 0.72 || still > 2.4 : still > 0.35);
     const side = dir > 0 ? -0.42 : -Math.PI + 0.42;
     yaw += (lerp(side, FRONT - (phone ? 0.25 : 0.42), resting) - yaw) * (1 - Math.exp(-dt * 7));
     if (spin > 0) spin = Math.max(0, spin - dt / 0.9);
@@ -106,7 +113,20 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
     lookY += (clamp((ground - size * 0.8 - watch.y) / H, -0.4, 0.4) * 0.7 - lookY) * (1 - Math.exp(-dt * 6));
     const hop = clamp((now() - jumpAt) / 0.55, 0, 1), jump = 4 * hop * (1 - hop) * 0.6;
     const bite = clamp((now() - peckAt) / 0.5, 0, 1), peck = Math.sin(bite * Math.PI);
-    cat.pose({ x, y: -ground, size, yaw: yaw - (spin > 0 ? spin * spin * Math.PI * 4 : 0), sit: sit && spin === 0 && hop === 1, stride, time: t, lookX, lookY, jump, peck, swish: Math.max(buzz, prey ? 0.8 : 0) });
+    cat.pose({ x, y: -ground, size, yaw: yaw - (spin > 0 ? spin * spin * Math.PI * 4 : 0), sit: sit && spin === 0 && hop === 1, stride, time: t, lookX, lookY, jump, peck, swish: Math.max(buzz, prey ? 0.8 : 0), bliss });
+
+    // Rubbing the cat with the cursor makes it purr.
+    rub = Math.max(0, rub - dt * 1.1);
+    bliss += ((rub > 1 ? 1 : 0) - bliss) * (1 - Math.exp(-dt * 8));
+    if (rub > 1 && t > heartAt) {
+      heartAt = t + 0.28;
+      if (now() > talkUntil) say('Purrrr');
+      const heart = document.createElement('div'), hx = x + (Math.random() - 0.5) * size * 0.7, hy = ground - size * 0.85;
+      heart.className = 'heart';
+      heart.innerHTML = '<svg viewBox="0 0 24 22"><path d="M12 21C5 15 1 11.5 1 7a6 6 0 0 1 11-3.4A6 6 0 0 1 23 7c0 4.5-4 8-11 14z" fill="#e8432d"/></svg>';
+      document.body.append(heart);
+      heart.animate([{ transform: `translate(${hx}px, ${hy}px) scale(.3)`, opacity: 1 }, { transform: `translate(${hx + (Math.random() - 0.5) * 80}px, ${hy - size * 0.5 - 40}px) scale(1.1)`, opacity: 0 }], { duration: 1300, easing: 'cubic-bezier(.2,.7,.4,1)' }).onfinish = () => heart.remove();
+    }
 
     // One kitten joins the line for every project the cat has passed.
     const passed = onPond ? kittens.length : panels.filter((a) => a.getBoundingClientRect().left + a.offsetWidth * 0.5 < home).length;
@@ -123,6 +143,7 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
       k.cat.pose({ x: k.x, y: -ground, size: s * k.pop, yaw: k.yaw, sit, stride, time: t + i * 0.83, lookX: Math.sin(t * 0.7 + i * 2) * 0.25, lookY: 0.12, jump: jump * 0.5 + Math.sin(clamp(k.pop, 0, 1) * Math.PI) * 0.35, peck: 0, swish: 0.4 });
     });
 
+    if (!hinted && resting > 0.9 && t > 6) { hinted = true; if (now() > talkUntil && !rub) say('Psst, you can pet me.'); }
     if (now() > talkUntil) bubble.classList.remove('on');
     else {
       const w = bubble.offsetWidth;

@@ -152,7 +152,7 @@ const part = (material: THREE.Material, at: V, r: V, geometry: THREE.BufferGeome
   return m;
 };
 
-export type Pose = { x: number; y: number; size: number; yaw: number; sit: boolean; stride: number; time: number; lookX: number; lookY: number; jump: number; peck: number; swish: number };
+export type Pose = { x: number; y: number; size: number; yaw: number; sit: boolean; stride: number; time: number; lookX: number; lookY: number; jump: number; peck: number; swish: number; bliss?: number };
 
 export class Cat {
   root = new THREE.Group();
@@ -249,12 +249,13 @@ export class Cat {
     });
     if (p.sit) this.head.position.set(0.05, 0.835 + breath, 0);
     else this.head.position.set(0.41 + p.peck * 0.06, 0.785 + Math.cos(this.phase * 2) * 0.008 * p.stride - p.peck * 0.3, 0);
-    this.head.rotation.set(0, p.lookX, p.lookY - p.peck * 0.5, 'YZX');
+    const joy = p.bliss ?? 0;
+    this.head.rotation.set(joy * Math.sin(p.time * 5) * 0.12, p.lookX, p.lookY - p.peck * 0.5 + joy * 0.16, 'YZX');
 
     const sway = Math.sin(p.time * (1.6 + p.swish * 5)) * (0.35 + p.swish * 0.5);
     if (p.sit) { this.tail.position.set(-0.2, 0.09, -0.12); this.tail.rotation.set(-1.05, 0, 0); this.bend.value.set(1.6 + sway * 1.6, -0.1 + sway * 0.25); }
     else { this.tail.position.set(-0.47, 0.52, 0); this.tail.rotation.set(sway * 0.35, 0, 0); this.bend.value.set(-2.6 + sway * 1.3, 1.0); }
-    const shut = p.time % 4.1 < 0.12 ? 0.1 : 1;
+    const shut = p.time % 4.1 < 0.12 ? 0.1 : 1 - (p.bliss ?? 0) * 0.86;
     this.eyes.forEach((e) => { e.userData.h ??= e.scale.y; e.scale.y = e.userData.h * shut; });
   }
 }
