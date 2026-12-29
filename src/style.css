@@ -43,6 +43,7 @@ h1, h2 { font-size: clamp(38px, 4.6vw, 84px); line-height: 1.02; letter-spacing:
 .loose { position: fixed; z-index: 9; width: 44px; height: 44px; margin: -22px 0 0 -22px; left: 0; top: 0; pointer-events: none; }
 
 #stage { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+#dusk { position: fixed; inset: 0; z-index: 3; opacity: 0; pointer-events: none; }
 #bubble { position: fixed; z-index: 5; left: 0; top: 0; padding: 10px 16px; border-radius: 14px; background: #111; color: #fff; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #bubble.on { opacity: 1; }
 
@@ -52,7 +53,7 @@ h1, h2 { font-size: clamp(38px, 4.6vw, 84px); line-height: 1.02; letter-spacing:
 .hi { font-size: clamp(20px, 1.75vw, 30px); letter-spacing: -.03em; margin-bottom: 12px; }
 .hello h1 { max-width: 9.6em; }
 
-.how { display: none; margin-top: 22px; color: var(--mute); font-weight: 450; }
+.how { display: none; max-width: 21em; margin-top: 22px; color: var(--mute); font-weight: 450; }
 .catpic { width: min(300px, 60vw); height: auto; margin-top: 40px; }
 .panel { position: relative; aspect-ratio: var(--r); background: var(--field); overflow: clip; }
 .panel img { position: absolute; left: var(--x); top: var(--y); width: var(--w); height: auto; max-width: none; rotate: var(--t); border-radius: 1.2%; box-shadow: 0 18px 40px rgb(0 0 0 / .22); }
@@ -221,5 +222,5 @@ dialog[open] { animation: slide .5s cubic-bezier(.2, .8, .2, 1); }
 }
 @media (max-width: 460px) { .skills dl { grid-template-columns: minmax(0, 1fr); } .nav nav { gap: 13px; } .nav nav a[href='#skills'] { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
-@media (max-width: 760px) and (max-height: 720px) { .walk .caption { padding-top: 10px; } .walk .caption h2 span { display: none; } .toys { bottom: 8px; } }
+@media (max-width: 760px) and (max-height: 720px) { .walk .caption { padding-top: 10px; } .walk .caption h2 span { display: none; } .toys { bottom: 8px; } .how span { display: none; } }
 .petting body { cursor: grab; }
