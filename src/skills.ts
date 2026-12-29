@@ -3,8 +3,8 @@ import gsap from 'gsap';
 
 // Where a skill was used. Only projects that really use it are listed.
 const used: Record<string, string[]> = {
-  React: ['work', 'arena'], 'Next.js': ['work'], TypeScript: ['work', 'gearup'], 'Tailwind CSS': ['work', 'arena'], 'Framer Motion': ['work'],
-  'Node.js': ['gearup'], Express: ['gearup'], 'REST APIs': ['gearup'], authentication: ['work', 'gearup'], Prisma: ['gearup'], PostgreSQL: ['gearup'], Supabase: ['spillrx'],
+  React: ['work', 'arena'], 'Next.js': ['work', 'spillrx'], TypeScript: ['work', 'gearup', 'spillrx'], 'Tailwind CSS': ['work', 'spillrx', 'arena'], 'Framer Motion': ['work'],
+  'Node.js': ['gearup'], Express: ['gearup'], 'REST APIs': ['gearup', 'spillrx'], authentication: ['work', 'gearup', 'spillrx'], Prisma: ['gearup'], PostgreSQL: ['gearup', 'spillrx'], Supabase: ['spillrx'],
 };
 const names: Record<string, string> = { work: 'GearGo', gearup: 'GearUp', spillrx: 'SpillRx', arena: 'Contest Arena' };
 const { Bodies, Body, Composite, Engine } = Matter;
@@ -69,7 +69,7 @@ export function startSkills() {
     where.forEach((id, i) => {
       const a = make('a', '', names[id]);
       a.href = `#${id}`;
-      note.append(i ? ' and ' : '', a);
+      note.append(!i ? '' : i === where.length - 1 ? ' and ' : ', ', a);
     });
     note.append('.');
   };
