@@ -3,10 +3,10 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 
 gsap.registerPlugin(ScrollTrigger);
-export type Walk = { x: number };
+export type Walk = { x: number; length: number };
 
 export function startMotion(calm: boolean) {
-  const walk: Walk = { x: 0 };
+  const walk: Walk = { x: 0, length: 0 };
   if (calm) return { walk, pause() {}, resume() {}, refresh() {} };
 
   const root = document.documentElement;
@@ -25,6 +25,7 @@ export function startMotion(calm: boolean) {
   const measure = () => {
     const on = root.classList.contains('walk');
     length = on ? strip.scrollWidth - innerWidth : 0;
+    walk.length = length;
     section.style.height = on ? `${length + innerHeight}px` : '';
     ScrollTrigger.refresh();
   };
@@ -87,6 +88,13 @@ export function startMotion(calm: boolean) {
   title.innerHTML = title.textContent!.split(' ').map((w) => `<span class="word"><span>${w}</span></span>`).join(' ');
   gsap.from('.word > span', { yPercent: 115, rotate: 5, duration: 0.9, stagger: 0.07, ease: 'power4.out' });
   gsap.from('.hello .hi, .hello .how', { y: 24, opacity: 0, duration: 0.8, stagger: 0.45, ease: 'power3.out' });
+  // The energy wave blows the headline apart, and it settles back.
+  addEventListener('wave', (e) => {
+    if (walk.x > innerWidth * 0.4) return;
+    const push = (e as CustomEvent<number>).detail;
+    gsap.timeline().to('.word', { x: () => push * gsap.utils.random(120, 460), y: () => gsap.utils.random(-220, 160), rotate: () => gsap.utils.random(-50, 50), duration: 0.7, ease: 'power3.out', stagger: { each: 0.03, from: push < 0 ? 'end' : 'start' } })
+      .to('.word', { x: 0, y: 0, rotate: 0, duration: 1.1, ease: 'elastic.out(1, .6)', stagger: 0.04 }, '+=0.35');
+  });
   gsap.fromTo('.me img', { yPercent: 7 }, { yPercent: -1, ease: 'none', scrollTrigger: { trigger: '.me', start: 'top bottom', end: 'bottom 60%', scrub: true } });
   gsap.utils.toArray<HTMLElement>('.about > h2:first-child, .story > *, .jobs > li, .sub, .help li, .questions, .skills h2, .contact > *').forEach((el) =>
     gsap.from(el, { y: 40, opacity: 0, duration: 0.9, ease: 'power3.out', clearProps: 'transform,opacity', scrollTrigger: { trigger: el, start: 'top 92%', once: true } }));
