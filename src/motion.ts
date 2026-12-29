@@ -3,61 +3,56 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 
 gsap.registerPlugin(ScrollTrigger);
+export type Walk = { x: number };
 
 export function startMotion(calm: boolean) {
-  if (calm) return { pause() {}, resume() {}, refresh() {} };
+  const walk: Walk = { x: 0 };
+  if (calm) return { walk, pause() {}, resume() {}, refresh() {} };
 
-  const lenis = new Lenis({ lerp: 0.1, anchors: true });
-  lenis.on('scroll', ScrollTrigger.update);
-  gsap.ticker.add((time) => lenis.raf(time * 1000));
+  const root = document.documentElement;
+  const section = document.querySelector<HTMLElement>('.walkway')!, strip = document.querySelector<HTMLElement>('.strip')!;
+  const lenis = new Lenis({ lerp: 0.1, gestureOrientation: 'both' });
   gsap.ticker.lagSmoothing(0);
-  const $ = gsap.utils.toArray<HTMLElement>;
-  const scrub = (trigger: string, start = 'top bottom', end = 'bottom top') => ({ trigger, start, end, scrub: true });
 
-  // Opening
-  gsap.from('h1 .line > span', { yPercent: 115, rotate: 3, transformOrigin: '0 100%', duration: 1.3, stagger: 0.1, ease: 'expo.out' });
-  gsap.from('.intro p, .intro .actions', { y: 26, opacity: 0, duration: 1, delay: 0.45, stagger: 0.1, ease: 'power3.out' });
-  gsap.from('.frame', { yPercent: 8, opacity: 0, duration: 1.4, ease: 'expo.out' });
-  gsap.from('figcaption', { y: 30, opacity: 0, duration: 1, delay: 0.35, ease: 'power3.out' });
+  // Vertical scroll becomes a walk: the section is as tall as the strip is long.
+  let length = 0;
+  const measure = () => {
+    const on = root.classList.contains('walk');
+    length = on ? strip.scrollWidth - innerWidth : 0;
+    section.style.height = on ? `${length + innerHeight}px` : '';
+    ScrollTrigger.refresh();
+  };
+  const place = () => {
+    if (!length) return;
+    walk.x = Math.min(length, Math.max(0, -section.getBoundingClientRect().top));
+    strip.style.transform = `translate3d(${-walk.x}px, 0, 0)`;
+  };
+  gsap.ticker.add((time) => { lenis.raf(time * 1000); place(); });
+  lenis.on('scroll', ScrollTrigger.update);
+  let width = innerWidth;
+  addEventListener('resize', () => { if (innerWidth !== width || innerWidth > 760) { width = innerWidth; measure(); } });
+  measure();
+  document.fonts.ready.then(measure);
 
-  // Hero parallax: photo, copy and closing sheets leave at different speeds.
-  gsap.to('.frame img', { yPercent: -10, ease: 'none', scrollTrigger: scrub('.hero', 'top top') });
-  gsap.to('.intro', { y: -110, ease: 'none', scrollTrigger: scrub('.hero', 'top top') });
-  gsap.from('.sheets i', { scaleX: 0.72, ease: 'none', stagger: 0.05, scrollTrigger: scrub('.hero', 'top top', 'bottom 30%') });
-
-  // The portrait turns slightly toward the pointer.
-  if (matchMedia('(hover: hover)').matches) {
-    const rx = gsap.quickTo('.frame', 'rotationX', { duration: 0.9 }), ry = gsap.quickTo('.frame', 'rotationY', { duration: 0.9 });
-    addEventListener('pointermove', (e) => { ry((e.clientX / innerWidth - 0.5) * 9); rx((0.5 - e.clientY / innerHeight) * 7); }, { passive: true });
-  }
-
-  // The statement lights up word by word as it is read.
-  const statement = document.querySelector<HTMLElement>('.statement')!;
-  const words: HTMLElement[] = [];
-  [...statement.childNodes].forEach((node) => {
-    const holder = node instanceof HTMLElement ? node : document.createElement('span');
-    const parts = node.textContent!.split(/(\s+)/).map((w) => {
-      if (!w.trim()) return document.createTextNode(w);
-      const s = Object.assign(document.createElement('span'), { textContent: w });
-      words.push(s);
-      return s;
-    });
-    holder.replaceChildren(...parts);
-    if (holder !== node) node.replaceWith(holder);
+  const along = (el: HTMLElement) => section.offsetTop + Math.min(length, Math.max(0, el.offsetLeft - innerWidth * (innerWidth > 760 ? 0.09 : 0.1)));
+  document.addEventListener('click', (e) => {
+    const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
+    const to = link && document.querySelector<HTMLElement>(link.hash);
+    if (!to) return;
+    e.preventDefault();
+    lenis.scrollTo(length && strip.contains(to) ? along(to) : to, { duration: 1.6 });
+    if (link.classList.contains('skip')) { to.tabIndex = -1; to.focus({ preventScroll: true }); }
   });
-  gsap.from(words, { opacity: 0.16, stagger: 0.1, ease: 'none', scrollTrigger: scrub('.statement', 'top 82%', 'bottom 48%') });
+  // Tabbing to a project that is off to the side walks over to it.
+  strip.querySelectorAll<HTMLElement>('.slide').forEach((slide) => slide.addEventListener('focusin', () => {
+    const r = slide.getBoundingClientRect();
+    if (length && (r.left < 0 || r.right > innerWidth + 40)) lenis.scrollTo(along(slide), { duration: 0.9 });
+  }));
 
-  $('.facts div, .skills h2, .skills dl div, .experience h2, .experience li, .process h2, .pitch > *, #form').forEach((el) =>
-    gsap.from(el, { y: 44, opacity: 0, duration: 1.1, ease: 'expo.out', clearProps: 'transform,opacity', scrollTrigger: { trigger: el, start: 'top 90%', once: true } }));
+  gsap.from('.hello .hi, .hello h1, .hello .how', { y: 34, opacity: 0, duration: 0.9, stagger: 0.09, ease: 'power3.out' });
+  gsap.utils.toArray<HTMLElement>('.about > h2, .story > *, .jobs li, .skills h2, .skills dl div, .now, .contact > *').forEach((el) =>
+    gsap.from(el, { y: 40, opacity: 0, duration: 0.9, ease: 'power3.out', clearProps: 'transform,opacity', scrollTrigger: { trigger: el, start: 'top 92%', once: true } }));
+  gsap.fromTo('.about > h2 img', { width: '.84em' }, { width: '1.55em', ease: 'none', scrollTrigger: { trigger: '.about > h2', start: 'top 85%', end: 'top 35%', scrub: true } });
 
-  // Process cards are dealt from a deck in depth and settle flat.
-  gsap.matchMedia().add('(min-width: 1001px)', () => {
-    $('.process li').forEach((card, i) => gsap.from(card, {
-      y: 190 + i * 70, z: -520 + i * 60, rotationY: 34 - i * 17, rotationX: 24, rotationZ: (i - 2) * 5, ease: 'power2.out',
-      scrollTrigger: { trigger: '.process ol', start: 'top bottom', end: 'top 28%', scrub: 0.6 },
-    }));
-  });
-
-  document.fonts.ready.then(() => ScrollTrigger.refresh());
-  return { pause: () => lenis.stop(), resume: () => lenis.start(), refresh: () => ScrollTrigger.refresh() };
+  return { walk, pause: () => lenis.stop(), resume: () => lenis.start(), refresh: () => { strip.style.transform = ''; measure(); } };
 }
