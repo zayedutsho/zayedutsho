@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Zayed Utsho, full-stack engineer</title>
-<meta name="description" content="Full-stack engineer in Bangladesh building scalable web applications from idea to production with React, Next.js, Node.js and TypeScript.">
-<meta name="theme-color" content="#100f14">
+<meta name="description" content="Full-stack engineer in Bangladesh building web applications from idea to production with React, Next.js, Node.js and TypeScript. Take the cat for a walk through the work.">
+<meta name="theme-color" content="#ffffff">
 <meta property="og:title" content="Zayed Utsho, full-stack engineer">
 <meta property="og:description" content="I engineer products, not just websites.">
 <meta property="og:type" content="website">
@@ -13,161 +13,147 @@
 <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
-<a class="skip" href="#work">Skip to projects</a>
-<canvas id="stage" aria-hidden="true"></canvas>
+<a class="skip" href="#about">Skip to about</a>
 
 <header class="nav">
-  <a class="chip brand" href="#home">Zayed <em>Utsho</em></a>
-  <nav class="chip" aria-label="Primary">
+  <a href="#home" class="name">Zayed Utsho</a>
+  <div class="toys" role="group" aria-label="Things for the cat">
+    <button data-toy="bug" aria-label="Give the cat a bug to catch"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 11 3 8M6 17H2M7 23l-4 3M25 11l4-3M26 17h4M25 23l4 3M12 6l-2-4M20 6l2-4" stroke="#151515" stroke-width="2" stroke-linecap="round" fill="none"/><circle cx="16" cy="8.5" r="5" fill="#151515"/><ellipse cx="16" cy="18" rx="9.5" ry="10.5" fill="#e8432d"/><path d="M16 8v20" stroke="#151515" stroke-width="2"/><circle cx="11.5" cy="15" r="2" fill="#151515"/><circle cx="20.5" cy="15" r="2" fill="#151515"/><circle cx="12" cy="22" r="2" fill="#151515"/><circle cx="20" cy="22" r="2" fill="#151515"/></svg></button>
+    <button data-toy="coffee" aria-label="Give the cat coffee"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M23 14h2.5a4 4 0 0 1 0 8H22" fill="none" stroke="#7a4be0" stroke-width="3"/><path d="M5 11h18v11a6 6 0 0 1-6 6h-6a6 6 0 0 1-6-6z" fill="#9b72f5"/><ellipse cx="14" cy="11" rx="9" ry="2.8" fill="#4a2a1a"/><path d="M10 6c0-2 2-2 2-4M16 6c0-2 2-2 2-4" fill="none" stroke="#b5b5b5" stroke-width="2" stroke-linecap="round"/></svg></button>
+    <button data-toy="shades" aria-label="Give the cat sunglasses"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 11h28v3h-1.5c0 6-2 9-6 9s-5.5-4-5.5-8h-2c0 4-1.5 8-5.5 8s-6-3-6-9H2z" fill="#151515"/><path d="m6 14 4 5M20 14l4 5" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    <span class="hint">Drag one to the cat</span>
+  </div>
+  <nav aria-label="Primary">
     <a href="#work">Work</a>
+    <a href="#about">About</a>
     <a href="#skills">Skills</a>
-    <a href="#experience">Experience</a>
+    <a href="#contact">Contact</a>
   </nav>
-  <a class="btn lime" href="#contact">Let's talk</a>
 </header>
 
+<canvas id="stage" aria-hidden="true"></canvas>
+<p id="bubble" role="status"></p>
+
 <main>
-  <section id="home" class="hero">
-    <figure class="portrait">
-      <div class="frame"><img src="/portrait.webp" width="1050" height="1400" alt="Zayed Utsho in a black hoodie, arms crossed" fetchpriority="high"></div>
-      <figcaption><b>2+ years</b><span>building products end to end</span></figcaption>
-    </figure>
-    <div class="intro">
-      <h1><span class="line"><span>I engineer</span></span> <span class="line"><span><em>products,</em> not</span></span> <span class="line"><span>just websites.</span></span></h1>
-      <p>I'm a full-stack engineer in Bangladesh. I take web applications from idea to production with React, Next.js, Node.js and TypeScript.</p>
-      <div class="actions">
-        <a class="btn" href="#work">See the work</a>
-        <a class="btn line-btn" href="https://drive.google.com/file/d/13yciaMm88xsk2HCKUseUKQovyu-U0Vgl/view?usp=sharing" target="_blank" rel="noopener">Résumé</a>
-        <span class="status">Available for full-time roles</span>
+  <section id="home" class="walkway" aria-label="Introduction and work">
+    <div class="view">
+      <div class="ground" aria-hidden="true"></div>
+      <div class="strip">
+        <div class="slide hello">
+          <p class="hi">Hi! I'm Zayed</p>
+          <h1>I engineer products, not just websites.</h1>
+          <p class="how">Scroll to walk the cat through my work.</p>
+          <img class="catpic" src="/cat.webp" alt="" width="900" height="885" loading="lazy">
+        </div>
+
+        <article class="slide" id="work" style="--h:.98;--r:1.32;--field:#0f4a38">
+          <div class="panel">
+            <img src="/work/geargo-2.jpg" alt="" width="1440" height="900" style="--x:46%;--y:-6%;--w:66%;--t:5deg">
+            <img src="/work/geargo.jpg" alt="GearGo home page with a mountain campsite" width="1440" height="900" style="--x:8%;--y:29%;--w:78%;--t:-4deg">
+            <button class="open" data-case="geargo" aria-haspopup="dialog">How I built GearGo</button>
+          </div>
+          <div class="caption">
+            <h2>GearGo <span>Gear rental platform</span></h2>
+            <p>Rent outdoor gear, with a dashboard for every role and real Stripe Checkout.</p>
+            <p class="links"><a href="https://gear-go-mu.vercel.app" target="_blank" rel="noopener">Live site</a> <a href="https://github.com/zayedutsho/gearGo" target="_blank" rel="noopener">Code</a></p>
+          </div>
+        </article>
+
+        <article class="slide" style="--h:.8;--r:1.36;--field:#ff8a5c">
+          <div class="panel">
+            <img src="/work/gearup-2.jpg" alt="" width="1440" height="900" style="--x:40%;--y:-14%;--w:74%;--t:6deg">
+            <img src="/work/gearup.jpg" alt="GearUp payment service source code" width="1440" height="900" style="--x:7%;--y:26%;--w:80%;--t:-3deg">
+            <button class="open" data-case="gearup" aria-haspopup="dialog">How I built GearUp</button>
+          </div>
+          <div class="caption">
+            <h2>GearUp <span>Rental platform API</span></h2>
+            <p>The backend behind GearGo, where signed Stripe webhooks confirm every payment.</p>
+            <p class="links"><a href="https://github.com/zayedutsho/gearup-backend" target="_blank" rel="noopener">Code</a></p>
+          </div>
+        </article>
+
+        <article class="slide" style="--h:.9;--r:1.4;--field:#bfe3ff">
+          <div class="panel">
+            <img src="/work/spillrx-wide.jpg" alt="SpillRx home page, a prescription drug community" width="1440" height="464" style="--x:6%;--y:24%;--w:92%;--t:-4deg">
+            <img src="/work/spillrx.jpg" alt="" width="1440" height="522" style="--x:30%;--y:62%;--w:76%;--t:5deg">
+            <button class="open" data-case="spillrx" aria-haspopup="dialog">How I built SpillRx</button>
+          </div>
+          <div class="caption">
+            <h2>SpillRx <span>Healthcare community</span></h2>
+            <p>A place to talk about medication honestly, without giving away who you are.</p>
+            <p class="links"><a href="https://spill-rx.com" target="_blank" rel="noopener">Live site</a></p>
+          </div>
+        </article>
+
+        <article class="slide" style="--h:1;--r:1.25;--field:#d8ccff">
+          <div class="panel">
+            <img src="/work/arena-2.jpg" alt="" width="1440" height="900" style="--x:34%;--y:-8%;--w:78%;--t:5deg">
+            <img src="/work/arena.jpg" alt="Contest Arena home page reading Compete, Create, Celebrate" width="1440" height="900" style="--x:7%;--y:33%;--w:80%;--t:-4deg">
+            <button class="open" data-case="arena" aria-haspopup="dialog">How I built Contest Arena</button>
+          </div>
+          <div class="caption">
+            <h2>Contest Arena <span>Contest platform</span></h2>
+            <p>Creators enter design, photography and writing contests, and standings update live.</p>
+            <p class="links"><a href="https://contest-arena-ih.web.app" target="_blank" rel="noopener">Live site</a></p>
+          </div>
+        </article>
+
+        <div class="slide bye">
+          <h2>You've met the projects. Here's who built them.</h2>
+          <a class="under" href="https://github.com/zayedutsho" target="_blank" rel="noopener">More on GitHub</a>
+        </div>
       </div>
     </div>
-    <div class="sheets" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
   </section>
 
   <section id="about" class="about">
-    <p class="statement">I enjoy turning complex problems into <em>simple, intuitive</em> products, and I stay with them from the first schema to the day they <em>ship.</em></p>
-    <dl class="facts">
-      <div><dt>20+</dt><dd>projects completed</dd></div>
-      <div><dt>900+</dt><dd>contributions on GitHub</dd></div>
-      <div><dt>3</dt><dd>engineering teams since 2022</dd></div>
-    </dl>
-  </section>
-
-  <section id="work" class="work">
-    <div class="pin">
-      <h2>Selected <em>work</em></h2>
-      <article>
-        <img src="/work/geargo.jpg" width="1440" height="900" loading="lazy" alt="GearGo home page with a mountain campsite">
-        <div>
-          <h3>GearGo</h3>
-          <p class="kind">Gear rental platform, 2025</p>
-          <p>Customers rent outdoor gear, providers manage inventory, and admins oversee it all. Three role-based dashboards, tokens the browser never sees, and real Stripe Checkout.</p>
-          <p class="stack">Next.js, TypeScript, TanStack Query, Zod, Stripe</p>
-          <div class="actions">
-            <button class="btn" data-case="geargo" aria-haspopup="dialog">How I built it</button>
-            <a class="btn line-btn" href="https://gear-go-mu.vercel.app" target="_blank" rel="noopener">Live site</a>
-            <a class="text" href="https://github.com/zayedutsho/gearGo" target="_blank" rel="noopener">Code</a>
-          </div>
-        </div>
-      </article>
-      <article>
-        <img src="/work/gearup.jpg" width="1440" height="900" loading="lazy" alt="GearUp payment service source code">
-        <div>
-          <h3>GearUp</h3>
-          <p class="kind">Rental platform API, 2025</p>
-          <p>The backend behind GearGo. Signed Stripe webhooks confirm every payment, and a payment and its rental update together or not at all.</p>
-          <p class="stack">Node.js, Express, TypeScript, Prisma, PostgreSQL</p>
-          <div class="actions">
-            <button class="btn" data-case="gearup" aria-haspopup="dialog">How I built it</button>
-            <a class="btn line-btn" href="https://github.com/zayedutsho/gearup-backend" target="_blank" rel="noopener">Code</a>
-          </div>
-        </div>
-      </article>
-      <article>
-        <img src="/work/spillrx-wide.jpg" width="1440" height="464" loading="lazy" alt="SpillRx home page, a prescription drug community">
-        <div>
-          <h3>SpillRx</h3>
-          <p class="kind">Healthcare community, 2025</p>
-          <p>A place to talk about medication honestly and anonymously. Identity is kept apart from authorship, so people can be candid and moderation still works.</p>
-          <p class="stack">Next.js, TypeScript, Supabase, PostgreSQL</p>
-          <div class="actions">
-            <button class="btn" data-case="spillrx" aria-haspopup="dialog">How I built it</button>
-            <a class="btn line-btn" href="https://spill-rx.com" target="_blank" rel="noopener">Live site</a>
-          </div>
-        </div>
-      </article>
-      <article>
-        <img src="/work/arena.jpg" width="1440" height="900" loading="lazy" alt="Contest Arena home page reading Compete, Create, Celebrate">
-        <div>
-          <h3>Contest Arena</h3>
-          <p class="kind">Contest platform, 2023</p>
-          <p>Creators enter design, photography and writing contests, and organisers run them from one dashboard, with standings that update live.</p>
-          <p class="stack">React, Firebase, JavaScript, Tailwind CSS</p>
-          <div class="actions">
-            <button class="btn" data-case="arena" aria-haspopup="dialog">How I built it</button>
-            <a class="btn line-btn" href="https://contest-arena-ih.web.app" target="_blank" rel="noopener">Live site</a>
-          </div>
-        </div>
-      </article>
+    <h2><span>I'm</span> <img src="/portrait.webp" alt="" width="1050" height="1400"> Zayed<span>, a</span> full-stack engineer <span>in Bangladesh.</span></h2>
+    <div class="story">
+      <img src="/portrait.webp" alt="Zayed Utsho in a black hoodie, arms crossed" width="1050" height="1400" loading="lazy">
+      <div>
+        <p class="big">I've been building for the web since 2022. I like turning complicated problems into simple products, and staying with them from the first schema to launch day.</p>
+        <ol class="jobs">
+          <li><h3>Scopioe</h3><p>Full-stack engineer</p><p class="when">2025 to now</p></li>
+          <li><h3>Dowell Research Singapore</h3><p>Software engineer</p><p class="when">2024 to 2025</p></li>
+          <li><h3>Imrans Lab</h3><p>Intern software engineer</p><p class="when">2022 to 2023</p></li>
+          <li><h3>American International University-Bangladesh</h3><p>BSc, Computer Science and Engineering</p><p class="when">2018 to 2022</p></li>
+        </ol>
+        <a class="pill" href="https://drive.google.com/file/d/13yciaMm88xsk2HCKUseUKQovyu-U0Vgl/view?usp=sharing" target="_blank" rel="noopener">Résumé</a>
+      </div>
     </div>
   </section>
 
   <section id="skills" class="skills">
-    <h2>The whole stack, <em>not a slice of it</em></h2>
+    <h2>I work across the whole stack.</h2>
     <dl>
       <div><dt>Frontend</dt><dd>React, Next.js, TypeScript, Tailwind CSS, Redux, Zustand, Framer Motion</dd></div>
       <div><dt>Backend</dt><dd>Node.js, NestJS, Express, REST APIs, authentication, Prisma, TypeORM</dd></div>
       <div><dt>Database</dt><dd>PostgreSQL, MongoDB, Redis, Supabase</dd></div>
       <div><dt>Cloud</dt><dd>Docker, AWS, Vercel, Nginx, GitHub Actions, CI/CD, monitoring</dd></div>
-      <div><dt><em>Exploring now</em></dt><dd>LLM applications, system design, scalable backend architecture</dd></div>
     </dl>
-  </section>
-
-  <section id="experience" class="experience">
-    <h2>Where I've <em>worked</em></h2>
-    <ol>
-      <li style="--from:7;--to:9"><p class="when">2025 to present</p><h3>Scopioe</h3><p class="role">Full-stack engineer</p><p>Leading development and architecture for client projects and digital products.</p></li>
-      <li style="--from:6;--to:7"><p class="when">2024 to 2025</p><h3>Dowell Research</h3><p class="role">Software engineer, Singapore</p><p>Enterprise applications and internal tools.</p></li>
-      <li style="--from:4;--to:5"><p class="when">2022 to 2023</p><h3>Imrans Lab</h3><p class="role">Intern software engineer</p><p>Web applications, built with cross-functional teams.</p></li>
-      <li style="--from:0;--to:4"><p class="when">2018 to 2022</p><h3>AIUB</h3><p class="role">BSc in Computer Science and Engineering</p><p>American International University-Bangladesh.</p></li>
-    </ol>
-  </section>
-
-  <section id="process" class="process">
-    <h2>From idea <em>to production</em></h2>
-    <ol>
-      <li><h3>Research</h3><p>Understand the problem deeply.</p></li>
-      <li><h3>Architecture</h3><p>Design a solution that scales.</p></li>
-      <li><h3>Development</h3><p>Write clean, efficient code.</p></li>
-      <li><h3>Testing</h3><p>Check quality and performance.</p></li>
-      <li><h3>Deployment</h3><p>Ship to production with confidence.</p></li>
-    </ol>
+    <p class="now">Exploring now: LLM applications, system design and scalable backend architecture.</p>
   </section>
 
   <section id="contact" class="contact">
-    <div class="pitch">
-      <h2>Let's build something <em>together</em></h2>
-      <p>Have a project in mind, or a team that needs an engineer? I usually reply within a day.</p>
-      <p class="mail"><a href="mailto:zayedutsho@gmail.com">zayedutsho@gmail.com</a></p>
+    <div>
+      <h2>Got a role or a project? Write to me.</h2>
+      <p><a class="under mail" href="mailto:zayedutsho@gmail.com">zayedutsho@gmail.com</a></p>
+      <p class="links"><a href="https://www.linkedin.com/in/md-rifat-al-jayed-utsho/" target="_blank" rel="noopener">LinkedIn</a> <a href="https://github.com/zayedutsho" target="_blank" rel="noopener">GitHub</a> <a href="https://fresh-ness.vercel.app" target="_blank" rel="noopener">Fresh-Ness, a side project</a></p>
+      <p class="avail">I'm available for full-time roles, and I usually reply within a day.</p>
     </div>
     <form id="form">
       <label for="f-name">Name<input id="f-name" name="name" autocomplete="name" required maxlength="100"></label>
       <label for="f-email">Email<input id="f-email" name="email" type="email" autocomplete="email" required maxlength="200"></label>
-      <label for="f-message">Message<textarea id="f-message" name="message" rows="4" required maxlength="4000"></textarea></label>
-      <button class="btn lime" type="submit">Send message</button>
+      <label for="f-message">Message<textarea id="f-message" name="message" rows="3" required maxlength="4000"></textarea></label>
+      <button class="pill" type="submit">Send message</button>
       <p id="form-note" role="status"></p>
     </form>
-    <footer>
-      <span>Zayed Utsho, Bangladesh</span>
-      <a href="https://github.com/zayedutsho" target="_blank" rel="noopener">GitHub</a>
-      <a href="https://www.linkedin.com/in/md-rifat-al-jayed-utsho/" target="_blank" rel="noopener">LinkedIn</a>
-      <a href="https://fresh-ness.vercel.app" target="_blank" rel="noopener">Fresh-Ness, a side project</a>
-    </footer>
   </section>
+  <footer class="pond"><p>© 2026 Zayed Utsho</p><p id="clock">Bangladesh</p></footer>
 </main>
 
 <dialog id="case" aria-labelledby="case-title" data-lenis-prevent>
-  <div class="case-head"><h2 id="case-title"></h2><button class="btn" id="case-close">Close</button></div>
+  <div class="case-head"><h2 id="case-title"></h2><button class="pill" id="case-close">Close</button></div>
   <p id="case-intro"></p>
   <div id="case-body"></div>
 </dialog>
