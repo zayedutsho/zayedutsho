@@ -136,7 +136,8 @@ function furry(geometry: THREE.BufferGeometry, shells: number, bend?: { value: T
         vec3 q = vP * 112.0; float n = strand(floor(q));
         if (n < vH || length(fract(q) - 0.5) > 0.78 * (1.0 - vH * 0.75)) discard;
       }
-      diffuseColor.rgb *= mix(1.0, 0.72 + 0.42 * vH, step(0.08, vFur));`);
+      diffuseColor.rgb *= mix(1.0, 0.72 + 0.42 * vH, step(0.08, vFur));`)
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= step(0.08, vFur);');
   };
   material.customProgramCacheKey = () => `fur-${shells}-${!!bend}`;
   const mesh = new THREE.InstancedMesh(geometry, material, shells);
@@ -151,8 +152,17 @@ const lens = (() => {
   s.moveTo(-0.085, 0.05).lineTo(0.08, 0.05).quadraticCurveTo(0.096, 0.05, 0.092, 0.03).quadraticCurveTo(0.082, -0.058, 0.01, -0.06).quadraticCurveTo(-0.07, -0.06, -0.088, 0.02).quadraticCurveTo(-0.096, 0.05, -0.085, 0.05);
   return new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 4, curveSegments: 14 });
 })();
+const TEAL = new THREE.Color('#18c3c9');
 const lid = new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI * 0.35);
 const smile = new THREE.TorusGeometry(0.024, 0.0045, 8, 16, Math.PI);
+
+/** A cone that curls backwards towards its tip. */
+const spike = (() => {
+  const g = new THREE.ConeGeometry(1, 1, 12, 8).translate(0, 0.5, 0), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setX(i, p.getX(i) - p.getY(i) ** 2 * 0.9);
+  g.computeVertexNormals();
+  return g;
+})();
 
 const ball = new THREE.SphereGeometry(1, 28, 20);
 const thread = new THREE.CylinderGeometry(0.004, 0.0015, 1, 5);
@@ -164,7 +174,7 @@ const part = (material: THREE.Material, at: V, r: V, geometry: THREE.BufferGeome
   return m;
 };
 
-export type Pose = { x: number; y: number; size: number; yaw: number; sit: boolean; stride: number; time: number; lookX: number; lookY: number; jump: number; peck: number; swish: number; bliss?: number; greet?: boolean };
+export type Pose = { x: number; y: number; size: number; yaw: number; sit: boolean; stride: number; time: number; lookX: number; lookY: number; jump: number; peck: number; swish: number; bliss?: number; greet?: boolean; power?: number; lift?: number };
 
 export class Cat {
   root = new THREE.Group();
@@ -182,9 +192,12 @@ export class Cat {
   private worn: boolean | null = null;
   private greeting = true;
   private drop = 0;
+  private iris = gloss('#86b82c', 0.1);
+  private hair = new THREE.Group();
+  private furs: THREE.MeshStandardMaterial[] = [];
   phase = 0;
 
-  constructor(kitten = false) {
+  constructor(private kitten = false) {
     const g = shapes(!kitten), n = kitten ? 9 : 18;
     const cloth = new THREE.MeshStandardMaterial({ color: CLOTH, roughness: 0.95 }), black = gloss('#0b0b0b', 0.08), pink = gloss('#ef8f8f', 0.5), white = new THREE.MeshBasicMaterial({ color: '#fff' });
 
@@ -200,7 +213,7 @@ export class Cat {
         // Green eyes under relaxed lids: this cat has seen production go down before.
         const cap = part(new THREE.MeshStandardMaterial({ color: '#e07f22', roughness: 0.9 }), [0.002, 0.002, 0], [0.034, 0.058, 0.053], lid);
         cap.rotation.x = z * 0.09;
-        eye.add(part(gloss('#86b82c', 0.1), [0, 0, 0], [0.028, 0.052, 0.047]), part(black, [0.011, -0.006, 0], [0.02, 0.039, 0.027]), cap);
+        eye.add(part(this.iris, [0, 0, 0], [0.028, 0.052, 0.047]), part(black, [0.011, -0.006, 0], [0.02, 0.039, 0.027]), cap);
       }
       this.eyes.push(eye);
       this.head.add(eye, part(white, [0.243, 0.034, z * 0.104 + 0.008], [0.006, 0.01, 0.009]));
@@ -222,7 +235,6 @@ export class Cat {
       this.shades.add(glass, arm);
     }
     this.shades.add(part(black, [0.262, 0.045, 0], [0.012, 0.011, 0.04]));
-    this.shades.visible = !kitten;
     this.head.add(this.shades);
 
     // A gold chain with a tag, worn over the hoodie.
@@ -269,6 +281,20 @@ export class Cat {
     this.hop.add(this.up, this.down, this.head, this.tail);
     this.root.add(this.hop);
     if (kitten) this.head.scale.setScalar(1.22);
+
+    // Golden hair for the powered-up form, swept up and back.
+    const blond = new THREE.MeshStandardMaterial({ color: '#ffdc2e', emissive: '#ffab00', emissiveIntensity: 0.42, roughness: 0.55 });
+    const spikes: [number, number, number, number, number, number, number][] = [
+      [0.05, 0.13, 0, 0, 0.12, 0.5, 0.1], [0, 0.13, 0.08, 0.3, 0.3, 0.44, 0.095], [-0.06, 0.12, 0.12, 0.55, 0.55, 0.4, 0.095],
+      [-0.1, 0.1, 0, 0, 0.75, 0.46, 0.11], [0.09, 0.14, 0.09, 0.5, -0.12, 0.32, 0.07], [-0.12, 0.04, 0.13, 0.75, 1.05, 0.34, 0.09], [0.15, 0.15, 0.035, 0.35, -1.5, 0.17, 0.04],
+    ];
+    for (const [x, y, z, rx, rz, l, r] of spikes) for (const side of z ? [1, -1] : [1]) {
+      const m = part(blond, [x, y, z * side], [r, l, r], spike);
+      m.rotation.set(rx * side, 0, rz);
+      this.hair.add(m);
+    }
+    this.head.add(this.hair);
+    this.root.traverse((o) => { if (o instanceof THREE.InstancedMesh) { const m = o.material as THREE.MeshStandardMaterial; m.emissive.set('#ff9a00'); m.emissiveIntensity = 0; this.furs.push(m); } });
   }
 
   /** Sunglasses are on, except while the cat greets visitors, until someone decides otherwise. */
@@ -286,7 +312,13 @@ export class Cat {
     this.root.rotation.y = p.yaw;
     const sy = 1 - dip + breath + p.jump * 0.08;
     this.hop.scale.set(1 / Math.sqrt(sy), sy, 1 / Math.sqrt(sy));
-    this.hop.position.y = p.jump * 0.6 + (p.sit ? 0 : Math.abs(step) * 0.022 * p.stride);
+    const power = p.power ?? 0;
+    this.hair.visible = power > 0.03;
+    this.hair.scale.set(1, Math.max(0.01, power) * (1 + Math.sin(p.time * 21) * 0.025), 1);
+    this.iris.color.set('#86b82c').lerp(TEAL, power);
+    this.furs.forEach((m) => (m.emissiveIntensity = power * 0.16));
+    this.shades.visible = power < 0.15 && !this.kitten;
+    this.hop.position.y = (p.lift ?? 0) + p.jump * 0.6 + (p.sit ? 0 : Math.abs(step) * 0.022 * p.stride);
     this.hop.rotation.set(0, 0, p.sit ? 0 : p.jump * 0.25 - p.peck * 0.16);
 
     // Diagonal pairs move together, as in a real walk.
