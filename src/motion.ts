@@ -7,7 +7,7 @@ export type Walk = { x: number; length: number };
 
 export function startMotion(calm: boolean) {
   const walk: Walk = { x: 0, length: 0 };
-  if (calm) return { walk, pause() {}, resume() {}, refresh() {} };
+  if (calm) return { walk, pause() {}, resume() {}, refresh() {}, enter() {} };
 
   const root = document.documentElement;
   const section = document.querySelector<HTMLElement>('.walkway')!, strip = document.querySelector<HTMLElement>('.strip')!;
@@ -86,8 +86,10 @@ export function startMotion(calm: boolean) {
 
   const title = document.querySelector<HTMLElement>('.hello h1')!;
   title.innerHTML = title.textContent!.split(' ').map((w) => `<span class="word"><span>${w}</span></span>`).join(' ');
-  gsap.from('.word > span', { yPercent: 115, rotate: 5, duration: 0.9, stagger: 0.07, ease: 'power4.out' });
-  gsap.from('.hello .hi, .hello .how', { y: 24, opacity: 0, duration: 0.8, stagger: 0.45, ease: 'power3.out' });
+  // The headline waits for the loading screen to open.
+  const intro = gsap.timeline({ paused: true, delay: 0.25 });
+  intro.from('.word > span', { yPercent: 115, rotate: 5, duration: 0.9, stagger: 0.07, ease: 'power4.out' }, 0);
+  intro.from('.hello .hi, .hello .how', { y: 24, opacity: 0, duration: 0.8, stagger: 0.45, ease: 'power3.out' }, 0);
   // The energy wave blows the headline apart, and it settles back.
   addEventListener('wave', (e) => {
     if (walk.x > innerWidth * 0.4) return;
@@ -100,5 +102,5 @@ export function startMotion(calm: boolean) {
     gsap.from(el, { y: 40, opacity: 0, duration: 0.9, ease: 'power3.out', clearProps: 'transform,opacity', scrollTrigger: { trigger: el, start: 'top 92%', once: true } }));
   gsap.fromTo('.about > h2:first-child img', { width: '.84em' }, { width: '1.55em', ease: 'none', scrollTrigger: { trigger: '.about > h2:first-child', start: 'top 85%', end: 'top 35%', scrub: true } });
 
-  return { walk, pause: () => lenis.stop(), resume: () => lenis.start(), refresh: () => { strip.style.transform = ''; measure(); } };
+  return { walk, pause: () => lenis.stop(), resume: () => lenis.start(), enter: () => { intro.play(); }, refresh: () => { strip.style.transform = ''; measure(); } };
 }
