@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Cat } from './cat';
+import { createPower } from './power';
 import type { Walk } from './motion';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 const FRONT = -Math.PI / 2;
 const panelsOf = () => [...document.querySelectorAll<HTMLElement>('.walk article')];
-export type Toy = 'bug' | 'coffee' | 'shades';
+export type Toy = 'bug' | 'coffee' | 'shades' | 'star';
 
 export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
@@ -37,6 +38,7 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
   const toys = document.querySelector<HTMLElement>('.toys')!, bubble = document.querySelector<HTMLElement>('#bubble')!;
   const panels = panelsOf();
 
+  const power = createPower(world);
   const mouse = { x: innerWidth * 0.4, y: innerHeight * 0.4 };
   addEventListener('pointermove', (e) => {
     const on = here && !document.querySelector('dialog[open]') && Math.abs(e.clientX - x) < size * 0.4 && e.clientY < ground && e.clientY > ground - size * 1.1;
@@ -50,17 +52,19 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
   type Prey = { kind: Toy; el: HTMLElement; x: number; ready: boolean };
   let prey = null as Prey | null, still = 0, lastSpot = '', rub = 0, bliss = 0, heartAt = 0, over = false, hinted = false;
   const now = () => performance.now() / 1000;
-  const say = (text: string) => { bubble.textContent = text; bubble.classList.add('on'); talkUntil = now() + 2.2; };
+  const say = (text: string, seconds = 2.2) => { if (bubble.textContent !== text) bubble.textContent = text; bubble.classList.add('on'); talkUntil = now() + seconds; };
+  const surge = () => (power.ready ? power.fire() : power.start());
 
   const got = (kind: Toy) => {
     if (kind === 'bug') { peckAt = now(); bugs++; say(bugs === 1 ? 'Bug fixed!' : `${bugs} bugs fixed!`); }
     if (kind === 'coffee') { buzz = 1; spin = 1; jumpAt = now(); say('Shipping mode!'); }
+    if (kind === 'star') surge();
     if (kind === 'shades') { jumpAt = now(); say(cat.wear() ? 'Ready for code review.' : 'Back to work.'); }
   };
 
   addEventListener('click', (e) => {
     if (!here || (e.target as Element).closest('a, button, input, textarea, label, dialog')) return;
-    if (Math.abs(e.clientX - x) < size * 0.45 && e.clientY < ground && e.clientY > ground - size * 1.1) { jumpAt = now(); say('Meow!'); }
+    if (Math.abs(e.clientX - x) < size * 0.45 && e.clientY < ground && e.clientY > ground - size * 1.1) { if (power.active) surge(); else { jumpAt = now(); say('Meow!'); } }
   });
 
   let then = performance.now();
@@ -75,12 +79,12 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
     lastSpot = spot;
     toys.classList.toggle('away', !here || (spot === 'ledge' && p.top < H * 0.45));
     canvas.style.visibility = here ? 'visible' : 'hidden';
-    if (!here) { bubble.classList.remove('on'); prey?.el.remove(); prey = null; return; }
+    if (!here) { bubble.classList.remove('on'); prey?.el.remove(); prey = null; power.rest(); return; }
 
     const phone = W <= 760, floor = H * (phone ? 0.68 : 0.77);
     const out = smoothstep(walk.x, 0, W * 0.5);
-    const big = phone ? clamp((H * 0.68 - 330) / 1.08, 110, W * 0.74) : Math.min(H * 0.52, W * 0.34), little = phone ? 104 : clamp(H * 0.2, 120, 210);
-    size = onStrip ? lerp(big, little, out) : little * 1.1;
+    const big = phone ? clamp((H * 0.68 - 354) / 1.08, 110, W * 0.74) : Math.min(H * 0.52, W * 0.34), little = phone ? 104 : clamp(H * 0.2, 120, 210);
+    size = onStrip ? lerp(big, little, out) * (1 - power.state.level * (1 - out) * (phone ? 0.2 : 0.3)) : little * 1.1;
     ground = onStrip ? floor + Math.min(0, r.bottom - H) + size * 0.045 : p.top + 4;
     const home = onStrip ? lerp(W * (phone ? 0.5 : 0.7), W * (phone ? 0.36 : 0.3), out) : W * (W <= 900 ? 0.72 : 0.56);
     if (!wasHere) { x = onStrip ? (walk.x > W ? home : W + size) : -size; lastWalk = walk.x; }
@@ -94,6 +98,8 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
     x += clamp((goal - x) * (1 - Math.exp(-dt * 7)), -pace, pace);
     const own = (x - before) / Math.max(dt, 0.001), speed = slow + own * (Math.abs(own) > size * 0.1 ? 1 : 0);
     if (Math.abs(speed) > size * 0.18) dir = Math.sign(speed);
+    const { level, lift, waveDir, charging } = power.state;
+    if (waveDir) dir = waveDir;
     const moving = smoothstep(Math.abs(speed), size * 0.05, size * 0.7);
     stride += (moving - stride) * (1 - Math.exp(-dt * 10));
     cat.phase += Math.min(Math.abs(speed), size * 6) * dt / size * 5.2;
@@ -102,8 +108,8 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
 
     if (prey?.ready && Math.abs(goal - x) < size * 0.12) { prey.el.remove(); got(prey.kind); prey = null; }
 
-    const resting = onStrip ? (1 - out) * (1 - stride) : 0;
-    const sit = !prey && now() - peckAt > 0.6 && (onStrip ? resting > 0.72 || still > 2.4 : still > 0.35);
+    const resting = onStrip && !waveDir ? (1 - out) * (1 - stride) : 0;
+    const sit = !prey && level < 0.05 && !charging && now() - peckAt > 0.6 && (onStrip ? resting > 0.72 || still > 2.4 : still > 0.35);
     const side = dir > 0 ? -0.42 : -Math.PI + 0.42;
     yaw += (lerp(side, FRONT - (phone ? 0.25 : 0.42), resting) - yaw) * (1 - Math.exp(-dt * 7));
     if (spin > 0) spin = Math.max(0, spin - dt / 0.9);
@@ -113,7 +119,9 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
     lookY += (clamp((ground - size * 0.8 - watch.y) / H, -0.4, 0.4) * 0.7 - lookY) * (1 - Math.exp(-dt * 6));
     const hop = clamp((now() - jumpAt) / 0.55, 0, 1), jump = 4 * hop * (1 - hop) * 0.6;
     const bite = clamp((now() - peckAt) / 0.5, 0, 1), peck = Math.sin(bite * Math.PI);
-    cat.pose({ x, y: -ground, size, yaw: yaw - (spin > 0 ? spin * spin * Math.PI * 4 : 0), sit: sit && spin === 0 && hop === 1, stride, time: t, lookX, lookY, jump, peck, swish: Math.max(buzz, prey ? 0.8 : 0), bliss, greet: resting > 0.5 });
+    power.update({ t, dt, x, ground, size, dir, W, H }, say);
+    const legs = stride * (1 - level * 0.75), hover = level * 0.3, tremble = charging ? Math.sin(t * 83) * size * 0.008 : 0;
+    cat.pose({ x: x + tremble - waveDir * size * 0.05, y: -ground, size, yaw: yaw - (spin > 0 ? spin * spin * Math.PI * 4 : 0), sit: sit && spin === 0 && hop === 1, stride: legs, time: t, lookX, lookY, jump: Math.max(jump, hover), peck, power: level, lift, swish: Math.max(buzz, prey ? 0.8 : 0), bliss, greet: resting > 0.5 });
 
     // Rubbing the cat with the cursor makes it purr.
     rub = Math.max(0, rub - dt * 1.1);
@@ -140,14 +148,20 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
       if (!k.cat.root.visible) return;
       k.yaw += ((dir > 0 ? -0.42 : -Math.PI + 0.42) - (sit ? 0.45 * dir : 0) - k.yaw) * (1 - Math.exp(-dt * (6 - i)));
       k.cat.phase = cat.phase * 1.7 + i * 1.3;
-      k.cat.pose({ x: k.x, y: -ground, size: s * k.pop, yaw: k.yaw, sit, stride, time: t + i * 0.83, lookX: Math.sin(t * 0.7 + i * 2) * 0.25, lookY: 0.12, jump: jump * 0.5 + Math.sin(clamp(k.pop, 0, 1) * Math.PI) * 0.35, peck: 0, swish: 0.4 });
+      k.cat.pose({ x: k.x, y: -ground, size: s * k.pop, yaw: k.yaw, sit, stride, power: level, lift: lift * 0.5, time: t + i * 0.83, lookX: Math.sin(t * 0.7 + i * 2) * 0.25, lookY: 0.12, jump: jump * 0.5 + Math.sin(clamp(k.pop, 0, 1) * Math.PI) * 0.35, peck: 0, swish: 0.4 });
     });
+
+    if (onStrip && walk.length) {
+      const count = power.collect({ t, dt, x, ground, size, dir, W, H }, walk.x, walk.length, W * (phone ? 0.36 : 0.3), Math.abs(slow) < W * 3 && !prey);
+      if (count === 7) { say('All seven! Time to wish.', 1.2); setTimeout(() => power.start(true), 900); }
+      else if (count) { jumpAt = now(); say(`Star ball ${count} of 7`); }
+    } else power.hideBalls();
 
     if (!hinted && resting > 0.9 && t > 6) { hinted = true; if (now() > talkUntil && !rub) say('Psst, you can pet me.'); }
     if (now() > talkUntil) bubble.classList.remove('on');
     else {
       const w = bubble.offsetWidth;
-      bubble.style.transform = `translate(${clamp(x - w / 2, 10, W - w - 10)}px, ${Math.max(76, ground - size * (1.13 + jump * 0.55)) - 44}px)`;
+      bubble.style.transform = `translate(${clamp(x - w / 2, 10, W - w - 10)}px, ${Math.max(126, ground - size * (1.13 + jump * 0.55 + level * 0.6)) - 44}px)`;
     }
     renderer.render(world, camera);
   });
@@ -164,6 +178,8 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
     },
     /** The cat adds its own remark. */
     quip(text: string) { if (here) { jumpAt = now(); say(text); } },
+    /** Powers up, or fires if already powered. */
+    surge: () => { if (here) surge(); },
     nearCat: () => ({ x: x + dir * size * 0.9, y: ground - size }),
   };
 }
