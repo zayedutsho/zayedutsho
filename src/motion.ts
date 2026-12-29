@@ -14,6 +14,12 @@ export function startMotion(calm: boolean) {
   const lenis = new Lenis({ lerp: 0.1, gestureOrientation: 'both' });
   gsap.ticker.lagSmoothing(0);
 
+  const panels = [...strip.querySelectorAll<HTMLElement>('.panel')], ground = document.querySelector<HTMLElement>('.ground')!;
+  const trail = [...document.querySelectorAll<HTMLElement>('.trail a')];
+  // The floor takes on a new colour for each project: hello, four projects, goodbye.
+  const floor = gsap.utils.interpolate(['#0a6a63', '#0a6a63', '#93301b', '#1b4fa0', '#5b2cb3', '#0a6a63']);
+  const { clamp } = gsap.utils;
+
   // Vertical scroll becomes a walk: the section is as tall as the strip is long.
   let length = 0;
   const measure = () => {
@@ -27,7 +33,35 @@ export function startMotion(calm: boolean) {
     walk.x = Math.min(length, Math.max(0, -section.getBoundingClientRect().top));
     strip.style.transform = `translate3d(${-walk.x}px, 0, 0)`;
   };
-  gsap.ticker.add((time) => { lenis.raf(time * 1000); place(); });
+  // Posters unfold from the floor like a pop-up book, their layers sliding apart.
+  const dress = () => {
+    if (!length) return;
+    let along = 0, active = -1;
+    panels.forEach((panel, i) => {
+      const card = panel.parentElement!, k = (card.offsetLeft - walk.x - innerWidth * 0.16) / innerWidth;
+      const near = clamp(0, 1, 1.4 - k / 0.25);
+      along += near;
+      if (near > 0.5) active = i;
+      if (Math.abs(k) > 1.3) return;
+      panel.style.setProperty('--k', clamp(-1, 1, k).toFixed(4));
+      panel.style.setProperty('--fold', (clamp(0, 1, (k - 0.42) / 0.36) ** 1.5).toFixed(4));
+    });
+    const left = length - walk.x < innerWidth * 0.35 ? 1 - (length - walk.x) / (innerWidth * 0.35) : 0;
+    ground.style.background = floor((along + left) / 5);
+    trail.forEach((a, i) => {
+      a.classList.toggle('past', i < active);
+      if (i === active) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    });
+  };
+  panels.forEach((panel) => {
+    panel.addEventListener('pointermove', (e) => {
+      const r = panel.getBoundingClientRect();
+      panel.style.setProperty('--mx', String(((e.clientX - r.left) / r.width) * 2 - 1));
+      panel.style.setProperty('--my', String(((e.clientY - r.top) / r.height) * 2 - 1));
+    });
+    panel.addEventListener('pointerleave', () => { panel.style.removeProperty('--mx'); panel.style.removeProperty('--my'); });
+  });
+  gsap.ticker.add((time) => { lenis.raf(time * 1000); place(); dress(); });
   lenis.on('scroll', ScrollTrigger.update);
   let width = innerWidth;
   addEventListener('resize', () => { if (innerWidth !== width || innerWidth > 760) { width = innerWidth; measure(); } });
@@ -49,8 +83,12 @@ export function startMotion(calm: boolean) {
     if (length && (r.left < 0 || r.right > innerWidth + 40)) lenis.scrollTo(along(slide), { duration: 0.9 });
   }));
 
-  gsap.from('.hello .hi, .hello h1, .hello .how', { y: 34, opacity: 0, duration: 0.9, stagger: 0.09, ease: 'power3.out' });
-  gsap.utils.toArray<HTMLElement>('.about > h2, .story > *, .jobs li, .skills h2, .skills dl div, .now, .contact > *').forEach((el) =>
+  const title = document.querySelector<HTMLElement>('.hello h1')!;
+  title.innerHTML = title.textContent!.split(' ').map((w) => `<span class="word"><span>${w}</span></span>`).join(' ');
+  gsap.from('.word > span', { yPercent: 115, rotate: 5, duration: 0.9, stagger: 0.07, ease: 'power4.out' });
+  gsap.from('.hello .hi, .hello .how', { y: 24, opacity: 0, duration: 0.8, stagger: 0.45, ease: 'power3.out' });
+  gsap.fromTo('.me img', { yPercent: 7 }, { yPercent: -1, ease: 'none', scrollTrigger: { trigger: '.me', start: 'top bottom', end: 'bottom 60%', scrub: true } });
+  gsap.utils.toArray<HTMLElement>('.about > h2, .story > *, .jobs li, .skills h2, .now, .contact > *').forEach((el) =>
     gsap.from(el, { y: 40, opacity: 0, duration: 0.9, ease: 'power3.out', clearProps: 'transform,opacity', scrollTrigger: { trigger: el, start: 'top 92%', once: true } }));
   gsap.fromTo('.about > h2 img', { width: '.84em' }, { width: '1.55em', ease: 'none', scrollTrigger: { trigger: '.about > h2', start: 'top 85%', end: 'top 35%', scrub: true } });
 
