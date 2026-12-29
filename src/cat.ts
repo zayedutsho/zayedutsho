@@ -101,21 +101,27 @@ const TAIL: Sdf = (x, y, z) => rod(x, y, z, [0, 0, 0], [0, 0.62, 0], 0.052);
 const tailPaint: Paint = (_, y) => ({ color: y > 0.54 ? STRIPE : y % 0.13 < 0.045 ? STRIPE : GINGER, fur: 1 });
 
 type Shapes = Record<'head' | 'walk' | 'sit' | 'front' | 'hind' | 'tail', THREE.BufferGeometry>;
-const cache = new Map<boolean, Shapes>();
-const shapes = (fine: boolean) => {
-  if (!cache.has(fine)) {
-    const s = fine ? 1 : 1.9;
-    cache.set(fine, {
-      head: sculpt(HEAD, headPaint, [-0.32, -0.28, -0.36], [0.34, 0.38, 0.36], 0.0135 * s),
-      walk: sculpt(WALK, walkPaint, [-0.6, 0.2, -0.26], [0.5, 0.82, 0.26], 0.018 * s),
-      sit: sculpt(SIT, sitPaint, [-0.38, -0.04, -0.34], [0.34, 0.76, 0.34], 0.0155 * s),
-      front: sculpt(LEG, legPaint(true), [-0.12, -0.41, -0.12], [0.16, 0.1, 0.12], 0.018 * s),
-      hind: sculpt(LEG, legPaint(false), [-0.12, -0.41, -0.12], [0.16, 0.1, 0.12], 0.018 * s),
-      tail: sculpt(TAIL, tailPaint, [-0.09, -0.09, -0.09], [0.09, 0.72, 0.09], 0.018 * s),
-    });
-  }
-  return cache.get(fine)!;
+type Recipe = [Sdf, Paint, V, V, number];
+const recipes: Record<keyof Shapes, Recipe> = {
+  head: [HEAD, headPaint, [-0.32, -0.28, -0.36], [0.34, 0.38, 0.36], 0.0135],
+  walk: [WALK, walkPaint, [-0.6, 0.2, -0.26], [0.5, 0.82, 0.26], 0.018],
+  sit: [SIT, sitPaint, [-0.38, -0.04, -0.34], [0.34, 0.76, 0.34], 0.0155],
+  front: [LEG, legPaint(true), [-0.12, -0.41, -0.12], [0.16, 0.1, 0.12], 0.018],
+  hind: [LEG, legPaint(false), [-0.12, -0.41, -0.12], [0.16, 0.1, 0.12], 0.018],
+  tail: [TAIL, tailPaint, [-0.09, -0.09, -0.09], [0.09, 0.72, 0.09], 0.018],
 };
+const adult = {} as Shapes, small = {} as Shapes;
+
+/** Sculpts every part, pausing after each so the loading screen keeps moving. */
+export async function sculptCats(step: (share: number) => void) {
+  const jobs = [adult, small].flatMap((set) => (Object.keys(recipes) as (keyof Shapes)[]).map((name) => ({ set, name })));
+  for (const [i, { set, name }] of jobs.entries()) {
+    const [sdf, paint, lo, hi, size] = recipes[name];
+    set[name] = sculpt(sdf, paint, lo, hi, set === adult ? size : size * 1.9);
+    step((i + 1) / jobs.length);
+    await new Promise((next) => setTimeout(next, 0));
+  }
+}
 
 /* ---- Fur ---- */
 function furry(geometry: THREE.BufferGeometry, shells: number, bend?: { value: THREE.Vector2 }) {
@@ -198,7 +204,7 @@ export class Cat {
   phase = 0;
 
   constructor(private kitten = false) {
-    const g = shapes(!kitten), n = kitten ? 9 : 18;
+    const g = kitten ? small : adult, n = kitten ? 9 : 18;
     const cloth = new THREE.MeshStandardMaterial({ color: CLOTH, roughness: 0.95 }), black = gloss('#0b0b0b', 0.08), pink = gloss('#ef8f8f', 0.5), white = new THREE.MeshBasicMaterial({ color: '#fff' });
 
     // Head

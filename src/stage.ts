@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Cat } from './cat';
+import { Cat, sculptCats } from './cat';
 import { createPower } from './power';
 import type { Walk } from './motion';
 
@@ -9,7 +9,8 @@ const FRONT = -Math.PI / 2;
 const panelsOf = () => [...document.querySelectorAll<HTMLElement>('.walk article')];
 export type Toy = 'bug' | 'coffee' | 'shades' | 'star';
 
-export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
+export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progress: (share: number) => void) {
+  await sculptCats(progress);
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
   const world = new THREE.Scene();
   world.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
@@ -67,6 +68,10 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
     if (Math.abs(e.clientX - x) < size * 0.45 && e.clientY < ground && e.clientY > ground - size * 1.1) { if (power.active) surge(); else { jumpAt = now(); say('Meow!'); } }
   });
 
+  // Prepare every effect now, so the first power-up does not stutter.
+  await renderer.compileAsync(world, camera);
+  let ready = () => {};
+  const drawn = new Promise<void>((done) => (ready = done));
   let then = performance.now();
   renderer.setAnimationLoop((ms) => {
     const dt = Math.min(0.05, (ms - then) / 1000), t = ms / 1000;
@@ -79,7 +84,7 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
     lastSpot = spot;
     toys.classList.toggle('away', !here || (spot === 'ledge' && p.top < H * 0.45));
     canvas.style.visibility = here ? 'visible' : 'hidden';
-    if (!here) { bubble.classList.remove('on'); prey?.el.remove(); prey = null; power.rest(); return; }
+    if (!here) { bubble.classList.remove('on'); prey?.el.remove(); prey = null; power.rest(); ready(); return; }
 
     const phone = W <= 760, floor = H * (phone ? 0.68 : 0.77);
     const out = smoothstep(walk.x, 0, W * 0.5);
@@ -88,6 +93,8 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
     ground = onStrip ? floor + Math.min(0, r.bottom - H) + size * 0.045 : p.top + 4;
     const home = onStrip ? lerp(W * (phone ? 0.5 : 0.7), W * (phone ? 0.36 : 0.3), out) : W * (W <= 900 ? 0.72 : 0.56);
     if (!wasHere) { x = onStrip ? (walk.x > W ? home : W + size) : -size; lastWalk = walk.x; }
+    // The cat waits in the wings until the loading screen opens.
+    if (onStrip && walk.x < W * 0.2 && document.documentElement.classList.contains('loading')) x = W + size;
 
     // Walking speed comes from the scroll, or from chasing a toy.
     const scrolled = (walk.x - lastWalk) / Math.max(dt, 0.001);
@@ -164,10 +171,13 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
       bubble.style.transform = `translate(${clamp(x - w / 2, 10, W - w - 10)}px, ${Math.max(126, ground - size * (1.13 + jump * 0.55 + level * 0.6)) - 44}px)`;
     }
     renderer.render(world, camera);
+    ready();
   });
   canvas.addEventListener('webglcontextlost', () => dispatchEvent(new Event('stage-lost')));
 
   return {
+    /** Settles once the first frame is on screen. */
+    drawn,
     /** A toy was let go: it falls to the ground and the cat goes to get it. */
     drop(kind: Toy, el: HTMLElement, fromX: number, fromY: number) {
       if (!here) return el.remove();

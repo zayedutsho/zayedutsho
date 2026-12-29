@@ -1,7 +1,7 @@
 import type { createStage, Toy } from './stage';
 
 /** Toys can be dragged onto the page, or clicked to drop one beside the cat. */
-export function startToys(stage: ReturnType<typeof createStage>) {
+export function startToys(stage: Awaited<ReturnType<typeof createStage>>) {
   document.querySelectorAll<HTMLButtonElement>('[data-toy]').forEach((button) => {
     const kind = button.dataset.toy as Toy;
     const copy = () => {
