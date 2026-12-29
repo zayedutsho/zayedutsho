@@ -152,7 +152,7 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
     });
 
     if (onStrip && walk.length) {
-      const count = power.collect({ t, dt, x, ground, size, dir, W, H }, walk.x, walk.length, W * (phone ? 0.36 : 0.3), Math.abs(slow) < W * 3 && !prey);
+      const count = power.collect({ t, dt, x, ground, size, dir, W, H }, walk.x, walk.length, W * (phone ? 0.36 : 0.3), Math.abs(slow) < 5500 && !prey);
       if (count === 7) { say('All seven! Time to wish.', 1.2); setTimeout(() => power.start(true), 900); }
       else if (count) { jumpAt = now(); say(`Star ball ${count} of 7`); }
     } else power.hideBalls();

@@ -84,7 +84,7 @@ export function createPower(world: THREE.Scene) {
       g.add(m);
     }
     g.visible = false;
-    return { g, got: false, gone: 0 };
+    return { g, got: false, gone: 0, last: Infinity };
   });
   world.add(aura.mesh, beam.mesh, ball.mesh, ...rocks, ...balls.map((b) => b.g));
 
@@ -110,8 +110,10 @@ export function createPower(world: THREE.Scene) {
     collect(s: Scene, walked: number, length: number, home: number, calmEnough: boolean) {
       let count = 0;
       balls.forEach((b, i) => {
-        const r = s.W <= 760 ? 14 : 19, sx = home + length * (0.085 + (0.84 * i) / 6) - walked;
-        const near = Math.abs(sx - s.x) < s.size * 0.5;
+        const r = s.W <= 760 ? 14 : 19, first = s.W * 0.58; // by then the cat has reached its walking spot
+        const sx = home + first + ((length * 0.94 - first) * i) / 6 - walked;
+        const near = Math.abs(sx - s.x) < s.size * 0.5 || (b.last - s.x) * (sx - s.x) < 0; // or passed since the last frame
+        b.last = sx;
         if (!b.got && near && calmEnough && walked > 40) { b.got = true; b.gone = 0; count = balls.filter((o) => o.got).length; }
         if (b.got) b.gone = Math.min(1, b.gone + s.dt / 0.55);
         const orbit = wish && clock - start < CHARGE + 0.7 ? smoothstep(clock - start, 0, 0.4) * (1 - smoothstep(clock - start, CHARGE + 0.2, CHARGE + 0.7)) : 0;
