@@ -17,7 +17,7 @@ if (can3d) {
     .then(([{ createStage }, { startToys }, { startSkills }, { startAsk }]) => {
       const stage = createStage(document.querySelector('#stage')!, motion.walk);
       startToys(stage);
-      startAsk(stage.quip);
+      startAsk(stage.quip, stage.surge);
       startSkills();
       motion.refresh();
     })
