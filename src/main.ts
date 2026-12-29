@@ -13,8 +13,12 @@ const motion = startMotion(calm);
 const settle = () => { root.classList.remove('walk'); motion.refresh(); };
 if (can3d) {
   addEventListener('stage-lost', settle);
-  Promise.all([import('./stage'), import('./toys')])
-    .then(([{ createStage }, { startToys }]) => startToys(createStage(document.querySelector('#stage')!, motion.walk)))
+  Promise.all([import('./stage'), import('./toys'), import('./skills')])
+    .then(([{ createStage }, { startToys }, { startSkills }]) => {
+      startToys(createStage(document.querySelector('#stage')!, motion.walk));
+      startSkills();
+      motion.refresh();
+    })
     .catch((error) => { console.warn('The cat could not load, showing a plain list instead.', error); settle(); });
 }
 
@@ -25,25 +29,35 @@ setInterval(tell, 15000);
 
 const dialog = document.querySelector<HTMLDialogElement>('#case')!;
 const text = (tag: string, value: string) => Object.assign(document.createElement(tag), { textContent: value });
+const keys = Object.keys(cases), next = dialog.querySelector<HTMLButtonElement>('#case-next')!;
+const show = (key: string) => {
+  const item = cases[key];
+  dialog.querySelector('#case-title')!.textContent = item.title;
+  dialog.querySelector('#case-intro')!.textContent = item.intro;
+  dialog.querySelector('#case-body')!.replaceChildren(
+    ...item.notes.map((note) => {
+      const article = document.createElement('article');
+      article.append(text('h3', note.title), text('p', note.problem), text('p', note.solution));
+      return article;
+    }),
+  );
+  const after = keys[(keys.indexOf(key) + 1) % keys.length];
+  next.dataset.key = after;
+  next.textContent = `Next: ${cases[after].title}`;
+  dialog.scrollTop = 0;
+};
 document.querySelectorAll<HTMLButtonElement>('[data-case]').forEach((button) =>
-  button.addEventListener('click', () => {
-    const item = cases[button.dataset.case!];
-    dialog.querySelector('#case-title')!.textContent = item.title;
-    dialog.querySelector('#case-intro')!.textContent = item.intro;
-    dialog.querySelector('#case-body')!.replaceChildren(
-      ...item.notes.map((note) => {
-        const article = document.createElement('article');
-        article.append(text('h3', note.title), text('p', note.problem), text('p', note.solution));
-        return article;
-      }),
-    );
-    dialog.showModal();
-    dialog.scrollTop = 0;
-    motion.pause();
-  }),
+  button.addEventListener('click', () => { show(button.dataset.case!); dialog.showModal(); dialog.scrollTop = 0; motion.pause(); }),
 );
+next.addEventListener('click', () => { show(next.dataset.key!); dialog.querySelector<HTMLElement>('#case-close')!.focus(); });
 dialog.querySelector('#case-close')!.addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (e) => { if (e.target === dialog && e.clientX < dialog.getBoundingClientRect().left) dialog.close(); });
 dialog.addEventListener('close', () => motion.resume());
+
+const copy = document.querySelector<HTMLButtonElement>('#copy')!;
+copy.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText('zayedutsho@gmail.com'); copy.textContent = 'Copied'; } catch { copy.textContent = 'Press and hold to copy'; }
+  setTimeout(() => (copy.textContent = 'Copy'), 2000);
+});
 
 startContact();
