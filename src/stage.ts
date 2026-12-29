@@ -1,251 +1,146 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Cat } from './cat';
+import type { Walk } from './motion';
 
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
+const FRONT = -Math.PI / 2;
+const panelsOf = () => [...document.querySelectorAll<HTMLElement>('.walk article')];
+export type Toy = 'bug' | 'coffee' | 'shades';
 
-/* ---------- Backdrop: an eclipse of light seen through ribbed glass ---------- */
-const backdropFragment = /* glsl */ `
-  uniform float uAspect, uTime, uGlow, uRibs;
-  uniform vec2 uPointer, uCentre;
-  uniform vec3 uTint;
-  varying vec2 vUv;
-
-  float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-  float noise(vec2 p) {
-    vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-  }
-
-  void main() {
-    // Each rib is a small lens: it bends the light behind it and has a dark seam.
-    float rib = fract(vUv.x * uRibs);
-    vec2 uv = vUv;
-    uv.x += (rib - 0.5) * 0.045;
-    float seam = 0.8 + 0.2 * smoothstep(0.0, 0.35, rib) * smoothstep(1.0, 0.8, rib) + 0.08 * rib;
-
-    vec2 p = (uv - uCentre) * vec2(uAspect, 1.0) + uPointer * 0.03;
-    float t = uTime * 0.12;
-    float wobble = noise(p * 1.7 + t) * 0.24 + noise(p * 3.1 - t) * 0.08;
-    float d = length(p) + wobble - 0.14;
-    float a = atan(p.y, p.x);
-    float side = 0.5 + 0.5 * cos(a - 0.75 - sin(t) * 0.3);      // brightest at upper right
-    float ring = exp(-pow(max(d - 0.56, 0.0) / 0.34, 2.0)) * smoothstep(0.34, 0.62, d);
-    float light = ring * (0.18 + 1.0 * side * side);
-
-    vec3 deep = vec3(0.17, 0.10, 0.52), lilac = vec3(0.66, 0.58, 0.98), pale = vec3(0.93, 0.90, 1.0), ember = vec3(0.95, 0.45, 0.30);
-    vec3 glow = mix(deep, lilac, smoothstep(0.1, 0.65, light));
-    glow = mix(glow, pale, smoothstep(0.7, 1.15, light));
-    glow = mix(glow, ember, 0.55 * smoothstep(0.2, 0.9, 0.5 + 0.5 * cos(a + 2.5)) );
-    vec3 col = vec3(0.063, 0.059, 0.078) + glow * light * seam * uGlow;
-
-    // Between the glowing scenes: a deep coloured field, lit softly from above.
-    float pool = exp(-pow(length((vUv - vec2(0.68, 0.62)) * vec2(uAspect * 0.7, 1.0)) / 0.72, 2.0));
-    vec3 field = uTint * (0.42 + 0.78 * pool) * (0.94 + 0.12 * noise(vUv * vec2(uAspect, 1.0) * 220.0));
-    col = mix(field, col, clamp(uGlow, 0.0, 1.0));
-    col += (hash(vUv * 900.0 + fract(uTime)) - 0.5) * 0.018;
-
-    gl_FragColor = vec4(pow(max(col, 0.0), vec3(2.2)), 1.0);
-    #include <colorspace_fragment>
-  }
-`;
-
-/* ---------- Panels: gently curved screens with rounded corners ---------- */
-const panelVertex = /* glsl */ `
-  uniform float uBend;
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    vec3 p = position;
-    p.z -= p.x * p.x * uBend;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-  }
-`;
-const panelFragment = /* glsl */ `
-  uniform sampler2D uMap;
-  uniform vec2 uSize;
-  uniform float uAlpha, uShade;
-  varying vec2 vUv;
-  void main() {
-    vec2 q = abs(vUv - 0.5) * uSize - uSize * 0.5 + 0.07;
-    float edge = length(max(q, 0.0)) - 0.07;
-    float mask = 1.0 - smoothstep(-fwidth(edge), fwidth(edge), edge);
-    vec3 c = texture2D(uMap, vUv).rgb;
-    c += 0.12 * dot(c, vec3(0.33)) * smoothstep(0.35, 0.0, abs(vUv.x + vUv.y * 0.35 - 0.95)) * (1.0 - uShade);
-    gl_FragColor = vec4(c * (1.0 - uShade), mask * uAlpha);
-    #include <colorspace_fragment>
-  }
-`;
-
-type Panel = { src: string; w: number; h: number; at: [number, number, number]; yaw: number; shade: number };
-const main = (src: string, w = 3.7, h = 2.31): Panel => ({ src, w, h, at: [0, 0, 0], yaw: -0.3, shade: 0.03 });
-const PROJECTS: { tint: string; panels: Panel[] }[] = [
-  { tint: '#17382c', panels: [main('geargo'), { src: 'geargo-3', w: 2.5, h: 1.56, at: [0.95, -1.55, 0.75], yaw: -0.42, shade: 0.12 }, { src: 'geargo-2', w: 2.7, h: 1.69, at: [0.95, 1.55, -1.6], yaw: -0.2, shade: 0.45 }] },
-  { tint: '#4a2113', panels: [main('gearup'), { src: 'gearup-2', w: 2.5, h: 1.56, at: [0.95, -1.6, 0.75], yaw: -0.42, shade: 0 }] },
-  { tint: '#12365c', panels: [main('spillrx-wide', 4.3, 1.386), { src: 'spillrx', w: 2.9, h: 1.05, at: [0.8, -1.2, 0.7], yaw: -0.42, shade: 0.06 }] },
-  { tint: '#32207e', panels: [main('arena'), { src: 'arena-2', w: 2.6, h: 1.62, at: [0.95, -1.55, 0.75], yaw: -0.42, shade: 0.06 }] },
-];
-
-export async function createStage(canvas: HTMLCanvasElement) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  const small = matchMedia('(max-width: 820px)');
+export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
   const world = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 80);
-  camera.position.z = 9;
-  const viewH = 2 * 9 * Math.tan((16 * Math.PI) / 180);
+  world.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  const sun = new THREE.DirectionalLight('#fff6e0', 2.1);
+  sun.position.set(-0.5, 1, 0.9);
+  world.add(sun, new THREE.HemisphereLight('#ffffff', '#ffd9a0', 1.1));
 
-  const bg = {
-    uAspect: { value: 1 }, uTime: { value: 0 }, uGlow: { value: 1 }, uRibs: { value: 60 },
-    uPointer: { value: new THREE.Vector2() }, uCentre: { value: new THREE.Vector2(0.7, 0.5) }, uTint: { value: new THREE.Vector3() },
-  };
-  const backdrop = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: bg, fragmentShader: backdropFragment, depthTest: false, depthWrite: false,
-    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 1.0, 1.0); }',
-  }));
-  backdrop.frustumCulled = false;
-  backdrop.renderOrder = -10;
-  world.add(backdrop);
-
-  /* A glass ball drifting across a lilac one. */
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  world.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  const orbs = new THREE.Group();
-  const lilacBall = new THREE.Mesh(new THREE.SphereGeometry(0.42, 48, 48), new THREE.MeshPhysicalMaterial({ color: '#9b84f7', roughness: 0.32, clearcoat: 0.6, envMapIntensity: 0.9 }));
-  const glassBall = new THREE.Mesh(new THREE.SphereGeometry(0.46, 64, 64), new THREE.MeshPhysicalMaterial({ transmission: 1, thickness: 0.9, ior: 1.32, roughness: 0.06, envMapIntensity: 0.8, attenuationColor: '#d9d0ff', attenuationDistance: 3 }));
-  orbs.add(lilacBall, glassBall);
-  world.add(orbs);
-
-  /* Gallery */
-  const loader = new THREE.TextureLoader();
-  const gallery = PROJECTS.map(({ tint, panels }) => {
-    const group = new THREE.Group();
-    const items = panels.map((p, k) => {
-      const u = { uMap: { value: null as THREE.Texture | null }, uSize: { value: new THREE.Vector2(p.w, p.h) }, uAlpha: { value: 0 }, uShade: { value: p.shade }, uBend: { value: 0.035 } };
-      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.h, 32, 1), new THREE.ShaderMaterial({ uniforms: u, vertexShader: panelVertex, fragmentShader: panelFragment, transparent: true }));
-      mesh.position.set(...p.at);
-      mesh.rotation.y = p.yaw;
-      group.add(mesh);
-      return { mesh, u, p, k };
-    });
-    group.visible = false;
-    world.add(group);
-    const c = new THREE.Color(tint).convertLinearToSRGB();
-    return { group, items, tint: new THREE.Vector3(c.r, c.g, c.b) };
-  });
-  const loadPanels = () => gallery.forEach(({ items }) => items.forEach(({ u, p }) => {
-    loader.load(`/work/${p.src}.jpg`, (map) => {
-      map.colorSpace = THREE.SRGBColorSpace;
-      map.anisotropy = 8;
-      u.uMap.value = map;
-      renderer.initTexture(map);
-    });
-  }));
-
-  /* Dust, so speed and depth can be felt between projects. */
-  const COUNT = 260, spots = new Float32Array(COUNT * 3);
-  for (let i = 0; i < COUNT; i++) spots.set([(Math.random() - 0.5) * 16, (Math.random() - 0.5) * 9, Math.random() * 24 - 16], i * 3);
-  const dustGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(spots, 3));
-  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: '#d8d0ff', size: 0.035, transparent: true, opacity: 0.7, depthWrite: false }));
-  world.add(dust);
-
-  const hero = document.querySelector<HTMLElement>('#home')!, work = document.querySelector<HTMLElement>('#work')!, contact = document.querySelector<HTMLElement>('#contact')!;
-  const firstLine = document.querySelector<HTMLElement>('h1 .line > span')!;
-  const articles = [...work.querySelectorAll<HTMLElement>('article')];
-  const last = articles.length - 1;
-
+  // One world unit is one CSS pixel, so the cat can stand on page elements.
+  const camera = new THREE.OrthographicCamera(0, 1, 0, -1, -3000, 3000);
   let W = 0, H = 0;
   const resize = () => {
     W = canvas.clientWidth; H = canvas.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, small.matches ? 1.5 : 1.75));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(W, H, false);
-    camera.aspect = bg.uAspect.value = W / H;
+    camera.right = W; camera.bottom = -H;
     camera.updateProjectionMatrix();
-    bg.uRibs.value = Math.max(22, W / 24);
   };
   addEventListener('resize', resize);
   resize();
 
-  const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
-  addEventListener('pointermove', (e) => {
-    if (e.pointerType === 'touch') return;
-    mouse.tx = (e.clientX / W) * 2 - 1; mouse.ty = 1 - (e.clientY / H) * 2;
-  }, { passive: true });
+  const cat = new Cat();
+  const kittens = panelsOf().map(() => ({ cat: new Cat(true), x: 0, pop: 0, yaw: -0.4 }));
+  world.add(cat.root, ...kittens.map((k) => k.cat.root));
 
-  // Tabbing into a project that is out of view brings it forward.
-  articles.forEach((a, i) => a.addEventListener('focusin', () => {
-    if (Math.abs(i - g) > 0.4) scrollTo({ top: work.offsetTop + (work.offsetHeight - H) * (i / last), behavior: 'smooth' });
-  }));
+  const strip = document.querySelector<HTMLElement>('.walkway')!, pond = document.querySelector<HTMLElement>('.pond')!;
+  const toys = document.querySelector<HTMLElement>('.toys')!, bubble = document.querySelector<HTMLElement>('#bubble')!;
+  const panels = panelsOf();
 
-  let g = 0, then = performance.now(), firstWork = true;
-  const seen = (r: DOMRect) => r.top < H && r.bottom > 0;
+  const mouse = { x: innerWidth * 0.4, y: innerHeight * 0.4 };
+  addEventListener('pointermove', (e) => { mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true });
 
-  renderer.setAnimationLoop((now) => {
-    const dt = Math.min(0.05, (now - then) / 1000), time = now / 1000;
-    then = now;
-    const hr = hero.getBoundingClientRect(), wr = work.getBoundingClientRect(), cr = contact.getBoundingClientRect();
-    if (firstWork && wr.top < H * 3) { firstWork = false; loadPanels(); }
-    const inHero = seen(hr), inWork = seen(wr), inContact = seen(cr);
-    if (!inHero && !inWork && !inContact) return;       // covered by a solid section
+  let x = -200, yaw = -0.4, stride = 0, lookX = 0, lookY = 0, dir = 1, size = 200, ground = 0, lastWalk = 0, slow = 0;
+  let jumpAt = -9, spin = 0, peckAt = -9, buzz = 0, talkUntil = 0, bugs = 0, here = false;
+  type Prey = { kind: Toy; el: HTMLElement; x: number; ready: boolean };
+  let prey = null as Prey | null, still = 0;
+  const now = () => performance.now() / 1000;
+  const say = (text: string) => { bubble.textContent = text; bubble.classList.add('on'); talkUntil = now() + 2.2; };
 
-    const ease = 1 - Math.exp(-dt * 5);
-    mouse.x += (mouse.tx - mouse.x) * ease;
-    mouse.y += (mouse.ty - mouse.y) * ease;
-    bg.uTime.value = time;
-    bg.uPointer.value.set(mouse.x, mouse.y);
-    bg.uGlow.value = inWork ? 0 : 1;
-    if (inContact) bg.uCentre.value.set(small.matches ? 0.5 : 0.3, 0.42);
-    else bg.uCentre.value.set(small.matches ? 0.5 : 0.68, 0.5 - hr.top / H * 0.5);
+  const got = (kind: Toy) => {
+    if (kind === 'bug') { peckAt = now(); bugs++; say(bugs === 1 ? 'Bug fixed!' : `${bugs} bugs fixed!`); }
+    if (kind === 'coffee') { buzz = 1; spin = 1; jumpAt = now(); say('Shipping mode!'); }
+    if (kind === 'shades') { jumpAt = now(); say(cat.wear() ? 'Ready for code review.' : 'Back to work.'); }
+  };
 
-    orbs.visible = inHero;
-    if (inHero) {
-      // They hang in the space the short first line of the headline leaves open.
-      const r = firstLine.getBoundingClientRect(), viewW = viewH * (W / H), s = small.matches ? 0.42 : clamp(W / 1500, 0.65, 1.15);
-      const px = small.matches ? W - 58 : r.right + 245 * s, py = r.top + r.height * 0.3;
-      orbs.position.set((px / W - 0.5) * viewW + mouse.x * 0.12, (0.5 - py / H) * viewH + mouse.y * 0.1, 0);
-      orbs.scale.setScalar(s);
-      lilacBall.position.set(Math.sin(time * 0.5) * 0.1, -0.34 + Math.cos(time * 0.6) * 0.06, -0.35);
-      glassBall.position.set(Math.sin(time * 0.4 + 2) * 0.16 - mouse.x * 0.1, 0.16 + Math.sin(time * 0.7) * 0.07, 0.5);
+  addEventListener('click', (e) => {
+    if (!here || (e.target as Element).closest('a, button, input, textarea, label, dialog')) return;
+    if (Math.abs(e.clientX - x) < size * 0.45 && e.clientY < ground && e.clientY > ground - size * 1.1) { jumpAt = now(); say('Meow!'); }
+  });
+
+  let then = performance.now();
+  renderer.setAnimationLoop((ms) => {
+    const dt = Math.min(0.05, (ms - then) / 1000), t = ms / 1000;
+    then = ms;
+    const r = strip.getBoundingClientRect(), p = pond.getBoundingClientRect();
+    const onStrip = r.bottom > 0, onPond = !onStrip && p.top < H + 40;
+    const wasHere = here;
+    here = onStrip || onPond;
+    toys.classList.toggle('away', !here);
+    canvas.style.visibility = here ? 'visible' : 'hidden';
+    if (!here) { bubble.classList.remove('on'); prey?.el.remove(); prey = null; return; }
+
+    const phone = W <= 760, floor = H * (phone ? 0.68 : 0.77);
+    const out = smoothstep(walk.x, 0, W * 0.5);
+    const big = phone ? clamp((H * 0.68 - 330) / 1.08, 110, W * 0.74) : Math.min(H * 0.52, W * 0.34), little = phone ? 104 : clamp(H * 0.2, 120, 210);
+    size = onStrip ? lerp(big, little, out) : little * 1.1;
+    ground = onStrip ? floor + Math.min(0, r.bottom - H) + size * 0.045 : p.top + 4;
+    const home = onStrip ? lerp(W * (phone ? 0.5 : 0.7), W * (phone ? 0.36 : 0.3), out) : W * (W <= 900 ? 0.72 : 0.56);
+    if (!wasHere) { x = onStrip ? (walk.x > W ? home : W + size) : home; lastWalk = walk.x; }
+
+    // Walking speed comes from the scroll, or from chasing a toy.
+    const scrolled = (walk.x - lastWalk) / Math.max(dt, 0.001);
+    lastWalk = walk.x;
+    slow += (scrolled - slow) * (1 - Math.exp(-dt * 9));
+    const before = x, goal = prey?.ready ? prey.x - dir * size * 0.55 : home;
+    const pace = size * (prey ? 2.8 : 5) * (1 + buzz * 1.5) * dt;
+    x += clamp((goal - x) * (1 - Math.exp(-dt * 7)), -pace, pace);
+    const own = (x - before) / Math.max(dt, 0.001), speed = slow + own * (Math.abs(own) > size * 0.1 ? 1 : 0);
+    if (Math.abs(speed) > size * 0.18) dir = Math.sign(speed);
+    const moving = onStrip || prey ? smoothstep(Math.abs(speed), size * 0.05, size * 0.7) : 0;
+    stride += (moving - stride) * (1 - Math.exp(-dt * 10));
+    cat.phase += Math.min(Math.abs(speed), size * 6) * dt / size * 5.2;
+    // Left alone for a moment, a cat sits down.
+    still = Math.abs(speed) > size * 0.12 || prey ? 0 : still + dt;
+
+    if (prey?.ready && Math.abs(goal - x) < size * 0.12) { prey.el.remove(); got(prey.kind); prey = null; }
+
+    const resting = onStrip ? (1 - out) * (1 - stride) : 0;
+    const sit = !prey && now() - peckAt > 0.6 && (onStrip ? resting > 0.72 || still > 2.4 : true);
+    const side = dir > 0 ? -0.42 : -Math.PI + 0.42;
+    yaw += (lerp(side, FRONT - (phone ? 0.25 : 0.42), resting) - yaw) * (1 - Math.exp(-dt * 7));
+    if (spin > 0) spin = Math.max(0, spin - dt / 0.9);
+    buzz = Math.max(0, buzz - dt / 6);
+    const watch = prey ? { x: prey.x, y: ground } : mouse;
+    lookX += (clamp((watch.x - x) / W, -0.6, 0.6) * (resting > 0.3 ? 1.3 : 0.25 * dir) - lookX) * (1 - Math.exp(-dt * 6));
+    lookY += (clamp((ground - size * 0.8 - watch.y) / H, -0.4, 0.4) * 0.7 - lookY) * (1 - Math.exp(-dt * 6));
+    const hop = clamp((now() - jumpAt) / 0.55, 0, 1), jump = 4 * hop * (1 - hop) * 0.6;
+    const bite = clamp((now() - peckAt) / 0.5, 0, 1), peck = Math.sin(bite * Math.PI);
+    cat.pose({ x, y: -ground, size, yaw: yaw - (spin > 0 ? spin * spin * Math.PI * 4 : 0), sit: sit && spin === 0 && hop === 1, stride, time: t, lookX, lookY, jump, peck, swish: Math.max(buzz, prey ? 0.8 : 0) });
+
+    // One kitten joins the line for every project the cat has passed.
+    const passed = onPond ? kittens.length : panels.filter((a) => a.getBoundingClientRect().left + a.offsetWidth * 0.5 < home).length;
+    kittens.forEach((k, i) => {
+      const s = size * (onPond ? 0.5 : 0.44), lead = i ? kittens[i - 1].x : x;
+      const gap = (i ? s : size * 0.82) * (onPond || sit ? 0.88 : 1.12);
+      k.pop += ((i < passed ? 1 : 0) - k.pop) * (1 - Math.exp(-dt * 7));
+      const to = lead - dir * gap;
+      if (k.pop < 0.02 || !wasHere) k.x = to; else k.x += (to - k.x) * (1 - Math.exp(-dt * 8));
+      k.cat.root.visible = k.pop > 0.02;
+      if (!k.cat.root.visible) return;
+      k.yaw += ((dir > 0 ? -0.42 : -Math.PI + 0.42) - (sit ? 0.45 * dir : 0) - k.yaw) * (1 - Math.exp(-dt * (6 - i)));
+      k.cat.phase = cat.phase * 1.7 + i * 1.3;
+      k.cat.pose({ x: k.x, y: -ground, size: s * k.pop, yaw: k.yaw, sit, stride, time: t + i * 0.83, lookX: Math.sin(t * 0.7 + i * 2) * 0.25, lookY: 0.12, jump: jump * 0.5 + Math.sin(clamp(k.pop, 0, 1) * Math.PI) * 0.35, peck: 0, swish: 0.4 });
+    });
+
+    if (now() > talkUntil) bubble.classList.remove('on');
+    else {
+      const w = bubble.offsetWidth;
+      bubble.style.transform = `translate(${clamp(x - w / 2, 10, W - w - 10)}px, ${Math.max(76, ground - size * (1.13 + jump * 0.55)) - 44}px)`;
     }
-
-    dust.visible = inWork;
-    if (inWork) {
-      const raw = clamp(-wr.top / (wr.height - H), 0, 1) * last, base = Math.min(Math.floor(raw), last - 1);
-      const target = base + smoothstep(raw - base, 0.22, 0.78);
-      g += (target - g) * (1 - Math.exp(-dt * 9));
-      const viewW = viewH * (W / H), phone = small.matches;
-      const from = gallery[Math.floor(g)], to = gallery[Math.min(Math.floor(g) + 1, last)];
-      bg.uTint.value.lerpVectors(from.tint, to.tint, g - Math.floor(g));
-      dust.position.z = (g * 7 + time * 0.12) % 8;
-      dust.rotation.z = mouse.x * 0.02;
-
-      gallery.forEach(({ group, items }, i) => {
-        const off = i - g;
-        group.visible = Math.abs(off) < 0.98;
-        if (!group.visible) return;
-        // Ahead: waiting in the distance. Behind: swept past the camera.
-        const past = Math.max(0, -off), ahead = Math.max(0, off);
-        const s = phone ? Math.min((viewW * 0.8) / 3.7, (viewH * 0.3) / 2.6) : Math.min(1.12, (viewW * 0.5) / 4.4);
-        group.scale.setScalar(s);
-        group.position.set(
-          (phone ? -viewW * 0.04 : viewW * 0.17) + past * viewW * 0.9 + ahead * viewW * 0.06,
-          (phone ? viewH * 0.17 : viewH * 0.04) - ahead * 0.4 + past * 0.5 + Math.sin(time * 0.6 + i) * 0.04,
-          -ahead * 11 + past * 3.4,
-        );
-        group.rotation.set(-mouse.y * 0.06, mouse.x * 0.1 - past * 0.7 + ahead * 0.35, 0);
-        const alpha = (1 - smoothstep(past, 0.35, 0.85)) * (1 - smoothstep(ahead, 0.45, 0.95));
-        items.forEach(({ mesh, u, p, k }) => {
-          u.uAlpha.value = u.uMap.value ? alpha : 0;
-          mesh.position.set(p.at[0] * (phone ? 0.75 : 1) + mouse.x * 0.05 * k, p.at[1] + mouse.y * 0.05 * k + Math.sin(time * 0.7 + k * 2) * 0.05 * k, p.at[2] + ahead * k * 1.5);
-        });
-      });
-      articles.forEach((a, i) => {
-        const off = i - g, show = 1 - smoothstep(Math.abs(off), 0.12, 0.42);
-        a.style.opacity = show.toFixed(3);
-        a.style.transform = `translateY(${lerp(0, 60 * Math.sign(off), Math.min(1, Math.abs(off) * 2)).toFixed(1)}px)`;
-        a.style.pointerEvents = show > 0.6 ? 'auto' : 'none';
-      });
-    } else gallery.forEach(({ group }) => (group.visible = false));
-
     renderer.render(world, camera);
   });
   canvas.addEventListener('webglcontextlost', () => dispatchEvent(new Event('stage-lost')));
+
+  return {
+    /** A toy was let go: it falls to the ground and the cat goes to get it. */
+    drop(kind: Toy, el: HTMLElement, fromX: number, fromY: number) {
+      if (!here) return el.remove();
+      prey?.el.remove();
+      const item: Prey = (prey = { kind, el, x: clamp(fromX, 40, W - 40), ready: false });
+      const fall = el.animate([{ transform: `translate(${fromX}px, ${fromY}px)` }, { transform: `translate(${item.x}px, ${ground - 20}px) rotate(200deg)` }], { duration: 480, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
+      fall.onfinish = () => (item.ready = true);
+    },
+    nearCat: () => ({ x: x + dir * size * 0.9, y: ground - size }),
+  };
 }
