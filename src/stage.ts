@@ -113,7 +113,7 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
     lookY += (clamp((ground - size * 0.8 - watch.y) / H, -0.4, 0.4) * 0.7 - lookY) * (1 - Math.exp(-dt * 6));
     const hop = clamp((now() - jumpAt) / 0.55, 0, 1), jump = 4 * hop * (1 - hop) * 0.6;
     const bite = clamp((now() - peckAt) / 0.5, 0, 1), peck = Math.sin(bite * Math.PI);
-    cat.pose({ x, y: -ground, size, yaw: yaw - (spin > 0 ? spin * spin * Math.PI * 4 : 0), sit: sit && spin === 0 && hop === 1, stride, time: t, lookX, lookY, jump, peck, swish: Math.max(buzz, prey ? 0.8 : 0), bliss });
+    cat.pose({ x, y: -ground, size, yaw: yaw - (spin > 0 ? spin * spin * Math.PI * 4 : 0), sit: sit && spin === 0 && hop === 1, stride, time: t, lookX, lookY, jump, peck, swish: Math.max(buzz, prey ? 0.8 : 0), bliss, greet: resting > 0.5 });
 
     // Rubbing the cat with the cursor makes it purr.
     rub = Math.max(0, rub - dt * 1.1);
@@ -162,6 +162,8 @@ export function createStage(canvas: HTMLCanvasElement, walk: Walk) {
       const fall = el.animate([{ transform: `translate(${fromX}px, ${fromY}px)` }, { transform: `translate(${item.x}px, ${ground - 20}px) rotate(200deg)` }], { duration: 480, easing: 'cubic-bezier(.5,0,.9,.6)', fill: 'forwards' });
       fall.onfinish = () => (item.ready = true);
     },
+    /** The cat adds its own remark. */
+    quip(text: string) { if (here) { jumpAt = now(); say(text); } },
     nearCat: () => ({ x: x + dir * size * 0.9, y: ground - size }),
   };
 }

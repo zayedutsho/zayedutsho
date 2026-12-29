@@ -80,13 +80,16 @@ const walkPaint: Paint = (x, y) => x > -0.24 ? { color: CLOTH, fur: 0 } : { colo
 
 const SIT: Sdf = (x, y, z) => {
   const a = Math.abs(z);
-  return melt(0.1,
-    blob(x, y, z, [-0.06, 0.26, 0], [0.25, 0.25, 0.235]), blob(x, y, z, [0, 0.46, 0], [0.18, 0.24, 0.185]),
-    blob(x, y, a, [0.0, 0.14, 0.2], [0.2, 0.14, 0.085]), rod(x, y, a, [0.1, 0.4, 0.085], [0.15, 0.07, 0.085], 0.062),
-    blob(x, y, a, [0.19, 0.045, 0.09], [0.085, 0.045, 0.062]), blob(x, y, a, [0.13, 0.04, 0.225], [0.11, 0.04, 0.055]));
+  const body = melt(0.1,
+    blob(x, y, z, [-0.07, 0.25, 0], [0.24, 0.24, 0.22]), blob(x, y, z, [-0.01, 0.47, 0], [0.165, 0.22, 0.185]),
+    blob(x, y, a, [-0.02, 0.15, 0.2], [0.19, 0.15, 0.09]), blob(x, y, a, [0.12, 0.04, 0.24], [0.11, 0.04, 0.055]));
+  // Arms stay distinct from the body, with a cuff above each paw.
+  const arm = Math.min(rod(x, y, a, [0.07, 0.5, 0.12], [0.165, 0.13, 0.082], 0.066), rod(x, y, a, [0.166, 0.128, 0.082], [0.17, 0.108, 0.082], 0.074));
+  return melt(0.03, body, melt(0.03, arm, blob(x, y, a, [0.205, 0.045, 0.085], [0.092, 0.048, 0.066])));
 };
 const sitPaint: Paint = (x, y, z) => {
-  const a = Math.abs(z), sleeve = x > 0.06 && a < 0.155 && y > 0.105;
+  const a = Math.abs(z), sleeve = x > 0.075 && a < 0.165 && y > 0.09;
+  if (sleeve && y < 0.165 && y > 0.135) return { color: CREAM, fur: 0 };
   if (sleeve || (y > 0.215 && !(a > 0.2 && y < 0.24))) return { color: CLOTH, fur: 0 };
   if (y < 0.095 && x > 0.12) return { color: CREAM, fur: 0.45 };
   return { color: Math.abs(((x + 1) % 0.1) - 0.05) < 0.018 && a > 0.1 ? STRIPE : GINGER, fur: 0.9 };
@@ -142,6 +145,15 @@ function furry(geometry: THREE.BufferGeometry, shells: number, bend?: { value: T
   return mesh;
 }
 
+/** A sunglasses lens: flat on top, rounded below. */
+const lens = (() => {
+  const s = new THREE.Shape();
+  s.moveTo(-0.085, 0.05).lineTo(0.08, 0.05).quadraticCurveTo(0.096, 0.05, 0.092, 0.03).quadraticCurveTo(0.082, -0.058, 0.01, -0.06).quadraticCurveTo(-0.07, -0.06, -0.088, 0.02).quadraticCurveTo(-0.096, 0.05, -0.085, 0.05);
+  return new THREE.ExtrudeGeometry(s, { depth: 0.012, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 4, curveSegments: 14 });
+})();
+const lid = new THREE.SphereGeometry(1, 28, 12, 0, Math.PI * 2, 0, Math.PI * 0.35);
+const smile = new THREE.TorusGeometry(0.024, 0.0045, 8, 16, Math.PI);
+
 const ball = new THREE.SphereGeometry(1, 28, 20);
 const thread = new THREE.CylinderGeometry(0.004, 0.0015, 1, 5);
 const gloss = (color: string, roughness = 0.15) => new THREE.MeshPhysicalMaterial({ color, roughness, clearcoat: 0.8 });
@@ -152,7 +164,7 @@ const part = (material: THREE.Material, at: V, r: V, geometry: THREE.BufferGeome
   return m;
 };
 
-export type Pose = { x: number; y: number; size: number; yaw: number; sit: boolean; stride: number; time: number; lookX: number; lookY: number; jump: number; peck: number; swish: number; bliss?: number };
+export type Pose = { x: number; y: number; size: number; yaw: number; sit: boolean; stride: number; time: number; lookX: number; lookY: number; jump: number; peck: number; swish: number; bliss?: number; greet?: boolean };
 
 export class Cat {
   root = new THREE.Group();
@@ -162,11 +174,14 @@ export class Cat {
   private head = new THREE.Group();
   private shades = new THREE.Group();
   private legs: THREE.Group[] = [];
-  private eyes: THREE.Mesh[] = [];
+  private eyes: THREE.Object3D[] = [];
   private bend = { value: new THREE.Vector2(2, 0.6) };
   private tail: THREE.Object3D;
   private sitting: boolean | null = null;
   private changed = -9;
+  private worn: boolean | null = null;
+  private greeting = true;
+  private drop = 0;
   phase = 0;
 
   constructor(kitten = false) {
@@ -177,10 +192,21 @@ export class Cat {
     this.head.add(furry(g.head, n));
     this.head.add(part(pink, [0.262, -0.038, 0], [0.018, 0.015, 0.024]));
     for (const z of [-1, 1]) {
-      const eye = part(black, [0.212, 0.022, z * 0.112], [0.026, kitten ? 0.05 : 0.043, kitten ? 0.042 : 0.036]);
+      const eye = new THREE.Group();
+      eye.position.set(0.212, 0.022, z * 0.112);
       eye.rotation.y = -z * 0.42;
+      if (kitten) eye.add(part(black, [0, 0, 0], [0.026, 0.05, 0.042]));
+      else {
+        // Green eyes under relaxed lids: this cat has seen production go down before.
+        const cap = part(new THREE.MeshStandardMaterial({ color: '#e07f22', roughness: 0.9 }), [0.002, 0.002, 0], [0.034, 0.058, 0.053], lid);
+        cap.rotation.x = z * 0.09;
+        eye.add(part(gloss('#86b82c', 0.1), [0, 0, 0], [0.028, 0.052, 0.047]), part(black, [0.011, -0.006, 0], [0.02, 0.039, 0.027]), cap);
+      }
       this.eyes.push(eye);
-      this.head.add(eye, part(white, [0.24, 0.038, z * 0.104], [0.006, 0.011, 0.01]));
+      this.head.add(eye, part(white, [0.243, 0.034, z * 0.104 + 0.008], [0.006, 0.01, 0.009]));
+      const lip = part(new THREE.MeshStandardMaterial({ color: '#5a2c1c', roughness: 0.8 }), [0.268, -0.066 + (z > 0 && !kitten ? 0.006 : 0), z * 0.024], [1, 1, 1], smile);
+      lip.rotation.set(0, Math.PI / 2, Math.PI + (z > 0 && !kitten ? 0.3 : 0));
+      this.head.add(lip);
       const ear = part(new THREE.MeshStandardMaterial({ color: '#f3a08e', roughness: 1 }), [0.02, 0.215, z * 0.186], [0.012, 0.058, 0.032]);
       ear.rotation.x = z * 0.28;
       this.head.add(ear);
@@ -191,11 +217,31 @@ export class Cat {
       }
       const arm = part(black, [0.127, 0.045, z * 0.238], [0.135, 0.011, 0.009]);
       arm.rotation.y = z * 0.34;
-      this.shades.add(part(black, [0.254, 0.02, z * 0.105], [0.02, 0.062, 0.085]), arm);
+      const glass = part(black, [0.262, 0.026, z * 0.1], [z, 1, 1], lens);
+      glass.rotation.y = Math.PI / 2 - z * 0.24;
+      this.shades.add(glass, arm);
     }
     this.shades.add(part(black, [0.262, 0.045, 0], [0.012, 0.011, 0.04]));
-    this.shades.visible = false;
+    this.shades.visible = !kitten;
     this.head.add(this.shades);
+
+    // A gold chain with a tag, worn over the hoodie.
+    const gold = new THREE.MeshStandardMaterial({ color: '#ffc531', metalness: 1, roughness: 0.22, envMapIntensity: 1.6 });
+    const chain = () => {
+      const c = new THREE.Group(), n = 34, link = new THREE.TorusGeometry(0.0145, 0.0052, 6, 12);
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2, front = Math.max(0, Math.cos(a));
+        const m = part(gold, [Math.cos(a) * 0.205, -0.075 - front ** 2 * 0.1, Math.sin(a) * 0.185], [1.25, 1, 1], link);
+        m.rotation.set(i % 2 ? 1.2 : 0.2, -a + Math.PI / 2, 0);
+        c.add(m);
+      }
+      const tag = part(gold, [0.218, -0.222, 0], [1, 1, 1], new THREE.CylinderGeometry(0.036, 0.036, 0.012, 32));
+      tag.rotation.z = Math.PI / 2 - 0.12;
+      const mark = new THREE.MeshStandardMaterial({ color: '#7a4d00', roughness: 0.6 });
+      for (const [y, tilt] of [[0.013, 0], [0, 0.85], [-0.013, 0]]) { const b = part(mark, [0.226, -0.222 + y, 0], [0.004, 0.0035, 0.015]); b.rotation.x = tilt; c.add(b); }
+      c.add(tag);
+      return c;
+    };
 
     // Hood and drawstrings, which also hide the seam at the neck.
     const hood = (at: V, tilt: number) => {
@@ -204,6 +250,7 @@ export class Cat {
       collar.rotation.x = Math.PI / 2;
       h.add(collar, part(cloth, [-0.14, -0.02, 0], [0.12, 0.09, 0.15]));
       for (const z of [-1, 1]) { const s = part(white, [0.19, -0.085, z * 0.05], [1.6, 0.13, 1.6], thread); s.rotation.z = 0.12; h.add(s); }
+      if (!kitten) h.add(chain());
       h.position.set(...at);
       h.rotation.z = tilt;
       return h;
@@ -224,7 +271,8 @@ export class Cat {
     if (kitten) this.head.scale.setScalar(1.22);
   }
 
-  wear() { return (this.shades.visible = !this.shades.visible); }
+  /** Sunglasses are on, except while the cat greets visitors, until someone decides otherwise. */
+  wear() { return (this.worn = !(this.worn ?? !this.greeting)); }
 
   pose(p: Pose) {
     if (this.sitting !== p.sit) { this.changed = this.sitting === null ? -9 : p.time; this.sitting = p.sit; }
@@ -251,6 +299,11 @@ export class Cat {
     else this.head.position.set(0.41 + p.peck * 0.06, 0.785 + Math.cos(this.phase * 2) * 0.008 * p.stride - p.peck * 0.3, 0);
     const joy = p.bliss ?? 0;
     this.head.rotation.set(joy * Math.sin(p.time * 5) * 0.12, p.lookX, p.lookY - p.peck * 0.5 + joy * 0.16, 'YZX');
+
+    this.greeting = !!p.greet;
+    this.drop += ((this.worn ?? !p.greet ? 1 : 0) - this.drop) * 0.13;
+    this.shades.position.set(-0.034 * (1 - this.drop), 0.026 * (1 - this.drop), 0);
+    this.shades.rotation.z = 0.52 * (1 - this.drop);
 
     const sway = Math.sin(p.time * (1.6 + p.swish * 5)) * (0.35 + p.swish * 0.5);
     if (p.sit) { this.tail.position.set(-0.2, 0.09, -0.12); this.tail.rotation.set(-1.05, 0, 0); this.bend.value.set(1.6 + sway * 1.6, -0.1 + sway * 0.25); }
