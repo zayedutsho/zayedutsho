@@ -146,3 +146,4 @@ dialog[open] { animation: slide .5s cubic-bezier(.2, .8, .2, 1); }
 }
 @media (max-width: 460px) { .skills dl { grid-template-columns: minmax(0, 1fr); } .nav nav { gap: 13px; } .nav nav a[href='#skills'] { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+@media (max-width: 760px) and (max-height: 720px) { .walk .caption { padding-top: 10px; } .walk .caption h2 span { display: none; } .toys { bottom: 8px; } }
