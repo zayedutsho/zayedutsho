@@ -228,7 +228,7 @@ const part = (material: THREE.Material, at: V, r: V, geometry: THREE.BufferGeome
 };
 const GOLD = new THREE.Color('#ffc414');
 
-export type Pose = { x: number; y: number; size: number; yaw: number; sit: boolean; stride: number; time: number; lookX: number; lookY: number; jump: number; peck: number; swish: number; bliss?: number; greet?: boolean; power?: number; lift?: number };
+export type Pose = { x: number; y: number; size: number; yaw: number; sit: boolean; stride: number; time: number; lookX: number; lookY: number; jump: number; peck: number; swish: number; lean?: number; bliss?: number; greet?: boolean; power?: number; lift?: number };
 
 export class Cat {
   root = new THREE.Group();
@@ -241,8 +241,9 @@ export class Cat {
   private lamp = new THREE.MeshBasicMaterial();
   private light: THREE.Color;
   private tail: THREE.Object3D;
-  private sitting: boolean | null = null;
-  private changed = -9;
+  private seated = -1;                   // 0 standing, 1 sitting
+  private torso = new THREE.Group();
+  private last = 0;
   private worn: boolean | null = null;
   private drop = 0;
   private hair = new THREE.Group();
@@ -274,7 +275,8 @@ export class Cat {
       n.rotation.z = tilt;
       return n;
     };
-    this.up.add(shell(g.walk, 'walk', u), neck([0.33, 0.645, 0], -0.6));
+    this.up.add(this.torso);
+    this.torso.add(shell(g.walk, 'walk', u), neck([0.33, 0.645, 0], -0.6));
     this.down.add(shell(g.sit, 'sit', u), neck([0.02, 0.655, 0], -0.08));
 
     for (const x of [0.2, -0.33]) for (const z of [-1, 1]) {
@@ -282,7 +284,7 @@ export class Cat {
       leg.position.set(x, 0.365, z * 0.115);
       leg.add(shell(g.leg, 'leg', u), part(dark, [0, 0, z * 0.052], [0.062, 0.062, 0.05], disc), part(this.lamp, [0, 0, z * 0.077], [0.03, 0.03, 0.035], ring));
       this.legs.push(leg);
-      this.up.add(leg);
+      this.torso.add(leg);
     }
     this.tail = shell(g.tail, 'tail', u);
     this.hop.add(this.up, this.down, this.head, this.tail);
@@ -307,11 +309,18 @@ export class Cat {
   wear(on: boolean) { return (this.worn = !(this.worn ?? on)); }
 
   pose(p: Pose) {
-    if (this.sitting !== p.sit) { this.changed = this.sitting === null ? -9 : p.time; this.sitting = p.sit; }
-    const settle = Math.min(1, Math.max(0, (p.time - this.changed) / 0.32)), dip = Math.sin(settle * Math.PI) * 0.16;
-    const step = Math.sin(this.phase), breath = Math.sin(p.time * 2.1) * 0.008;
-    this.up.visible = !p.sit;
-    this.down.visible = p.sit;
+    const dt = Math.min(0.05, Math.max(0, p.time - this.last)), ease = (rate: number) => 1 - Math.exp(-dt * rate);
+    this.last = p.time;
+    const to = p.sit ? 1 : 0;
+    this.seated = this.seated < 0 ? to : this.seated + Math.sign(to - this.seated) * Math.min(Math.abs(to - this.seated), dt / 0.42);
+    // Sitting down is one movement: the hips sink while the chest comes up.
+    const q = THREE.MathUtils.smootherstep(this.seated, 0, 1), fold = Math.min(1, q / 0.62), done = q >= 0.62, rise = done ? (q - 0.62) / 0.38 : 0;
+    const dip = Math.sin(rise * Math.PI) * 0.045, breath = Math.sin(p.time * 2.1) * 0.008, stride = p.stride * (1 - q);
+    this.up.visible = !done;
+    this.down.visible = done;
+    const pitch = fold * 0.6, c = Math.cos(pitch), n = Math.sin(pitch), drop = fold * 0.27;
+    this.torso.rotation.z = pitch;
+    this.torso.position.set(-0.3 + 0.3 * c + 0.4 * n, 0.4 + 0.3 * n - 0.4 * c - drop, 0);
 
     this.root.position.set(p.x, p.y, 0);
     this.root.scale.setScalar(p.size);
@@ -323,24 +332,29 @@ export class Cat {
     this.hair.scale.set(1, Math.max(0.01, power) * (1 + Math.sin(p.time * 21) * 0.025), 1);
     this.u.tint.value.copy(this.light).lerp(GOLD, power);
     this.lamp.color.copy(this.u.tint.value);
-    this.hop.position.y = (p.lift ?? 0) + p.jump * 0.6 + (p.sit ? 0 : Math.abs(step) * 0.022 * p.stride);
-    this.hop.rotation.set(0, 0, p.sit ? 0 : p.jump * 0.25 - p.peck * 0.16);
+    this.hop.position.y = (p.lift ?? 0) + p.jump * 0.6 + (0.5 - 0.5 * Math.cos(this.phase * 2)) * 0.02 * stride;
+    this.hop.rotation.set(Math.sin(this.phase) * 0.025 * stride, 0, (1 - q) * (p.jump * 0.25 - p.peck * 0.16) - (p.lean ?? 0));
 
-    // Diagonal pairs move together, as in a real walk.
+    // Diagonal pairs move together. A paw stays planted while it carries weight, then lifts and swings.
     this.legs.forEach((leg, i) => {
-      const a = this.phase + (i === 0 || i === 3 ? 0 : Math.PI);
-      leg.rotation.z = Math.sin(a) * 0.55 * p.stride + (i < 2 ? 0.7 : -0.7) * p.jump;
-      leg.position.y = 0.365 + Math.max(0, Math.cos(a)) * 0.045 * p.stride;
+      const a = (((this.phase / (Math.PI * 2) + (i === 0 || i === 3 ? 0 : 0.5)) % 1) + 1) % 1, planted = 0.6, air = Math.max(0, (a - planted) / (1 - planted));
+      const swing = a < planted ? 1 - (2 * a) / planted : -Math.cos(air * Math.PI);
+      leg.rotation.z = swing * 0.58 * stride + (i < 2 ? 0.7 : -0.7) * p.jump - pitch + (i < 2 ? 0 : Math.acos(1 - drop / 0.365));
+      leg.position.y = 0.365 + Math.sin(air * Math.PI) * 0.07 * stride;
     });
-    if (p.sit) this.head.position.set(0.05, 0.835 + breath, 0);
-    else this.head.position.set(0.41 + p.peck * 0.06, 0.785 + Math.cos(this.phase * 2) * 0.008 * p.stride - p.peck * 0.3, 0);
+    // The head travels with the chest, then settles into place.
+    const hx = 0.41 + p.peck * 0.06, hy = 0.785 + Math.cos(this.phase * 2 + 0.6) * 0.008 * stride - p.peck * 0.3;
+    const rx = -0.3 + (hx + 0.3) * c - (hy - 0.4) * n, ry = 0.4 + (hx + 0.3) * n + (hy - 0.4) * c - drop;
+    this.head.position.set(rx + (0.05 - rx) * rise, ry + (0.835 + breath - ry) * rise, 0);
     const joy = p.bliss ?? 0;
     this.head.rotation.set(joy * Math.sin(p.time * 5) * 0.12, p.lookX, p.lookY - p.peck * 0.5 + joy * 0.16, 'YZX');
 
-    this.drop += ((this.worn ?? !p.greet ? 1 : 0) - this.drop) * 0.13;
+    this.drop += ((this.worn ?? !p.greet ? 1 : 0) - this.drop) * ease(8);
     const sway = Math.sin(p.time * (1.6 + p.swish * 5)) * (0.35 + p.swish * 0.5);
-    if (p.sit) { this.tail.position.set(-0.2, 0.09, -0.12); this.tail.rotation.set(-1.05, 0, 0); this.u.bend.value.set(1.6 + sway * 1.6, -0.1 + sway * 0.25); }
-    else { this.tail.position.set(-0.47, 0.52, 0); this.tail.rotation.set(sway * 0.35, 0, 0); this.u.bend.value.set(-2.6 + sway * 1.3, 1.0); }
+    const mix = THREE.MathUtils.lerp;
+    this.tail.position.set(mix(-0.47, -0.2, q), mix(0.52, 0.09, q), mix(0, -0.12, q));
+    this.tail.rotation.set(mix(sway * 0.35, -1.05, q), 0, 0);
+    this.u.bend.value.set(mix(-2.6 + sway * 1.3, 1.6 + sway * 1.6, q), mix(1.0, -0.1 + sway * 0.25, q));
     const blink = p.time % 4.1 < 0.12 ? 0.09 : 1;
     this.u.mood.value.set(blink, joy > 0.4 ? 1 : 0, this.kitten || power > 0.15 ? 0 : this.drop);
     this.u.look.value.set(-p.lookX * 0.045, p.lookY * 0.05);
