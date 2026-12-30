@@ -15,7 +15,10 @@ const motion = startMotion(calm);
 document.querySelector('.tour')!.addEventListener('click', () => motion.tour());
 
 const settle = () => { root.classList.remove('walk'); motion.refresh(); };
-const tasks: Promise<unknown>[] = [document.fonts.ready, new Promise((done) => (document.readyState === 'complete' ? done(0) : addEventListener('load', done, { once: true })))];
+const tasks: Promise<unknown>[] = [document.fonts.ready,
+  // Decoded up front, so a poster never holds up the walk when it first appears.
+  ...(can3d ? [Promise.all([...document.querySelectorAll<HTMLImageElement>('.panel img')].map((img) => img.decode().catch(() => {})))] : []),
+  new Promise((done) => (document.readyState === 'complete' ? done(0) : addEventListener('load', done, { once: true })))];
 let sculpted = can3d ? 0 : 1;
 if (can3d) {
   addEventListener('stage-lost', settle);
