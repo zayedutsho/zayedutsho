@@ -143,7 +143,7 @@ export function createPower(world: THREE.Scene) {
       const goal = on ? (state.charging ? smoothstep(age, 0.35, CHARGE) : 1) : 0;
       const was = level;
       level += (goal - level) * (1 - Math.exp(-s.dt * (on ? 9 : 4)));
-      if (!on && was > 0.4 && level <= 0.4) say(wish ? 'I wished for tuna.' : 'Phew.', 2.2);
+      if (!on && was > 0.4 && level <= 0.4) say(wish ? 'I wished for more RAM.' : 'Phew.', 2.2);
 
       const w = clock - waveAt, gather = w < GATHER ? smoothstep(w, 0, GATHER) : 0, blast = w >= GATHER && w < GATHER + WAVE ? 1 - smoothstep(w, GATHER + WAVE - 0.3, GATHER + WAVE) : 0;
       const busy = w < GATHER + WAVE;
