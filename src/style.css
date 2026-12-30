@@ -42,7 +42,7 @@ h1, h2 { font-size: clamp(38px, 4.6vw, 84px); line-height: 1.02; letter-spacing:
 .hint { margin-left: 8px; color: var(--mute); }
 .loose { position: fixed; z-index: 9; width: 44px; height: 44px; margin: -22px 0 0 -22px; left: 0; top: 0; pointer-events: none; }
 
-#stage { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+#stage { position: fixed; left: 0; top: 0; width: 100%; will-change: transform; z-index: 4; pointer-events: none; }
 #dusk { position: fixed; inset: 0; z-index: 3; opacity: 0; pointer-events: none; }
 #bubble { position: fixed; z-index: 5; left: 0; top: 0; padding: 10px 16px; border-radius: 14px; background: #111; color: #fff; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #bubble.on { opacity: 1; }
@@ -100,9 +100,8 @@ h1, h2 { font-size: clamp(38px, 4.6vw, 84px); line-height: 1.02; letter-spacing:
 .walk .ground { display: block; position: absolute; inset: var(--floor) 0 0; background: var(--pond); }
 .walk .strip { position: absolute; inset: 0; width: max-content; display: flex; gap: clamp(44px, 6.4vw, 120px); will-change: transform; }
 .walk .slide { position: relative; flex: none; height: 100svh; }
-.walk .panel { transform-origin: 50% 100%; transform: perspective(1500px) rotateX(calc(var(--fold, 0) * 82deg)); }
-.walk .panel img { translate: calc(var(--k, 0) * var(--d, 90px) + var(--mx, 0) * var(--m, 14px)) calc(var(--my, 0) * var(--m, 14px)); transition: translate .25s ease-out; }
-.walk .panel img:last-of-type { --d: 26px; --m: -9px; }
+.walk .panel { transform-origin: 50% 100%; }
+.walk .panel img { will-change: translate; }
 .trail { display: none; }
 .walk .trail { position: absolute; right: calc(var(--gutter) - 12px); bottom: 8px; display: flex; color: #fff; }
 .trail a { position: relative; width: 46px; height: 46px; padding: 12px; border-radius: 99px; }

@@ -22,48 +22,66 @@ export function startMotion(calm: boolean) {
   const { clamp } = gsap.utils;
 
   // Vertical scroll becomes a walk: the section is as tall as the strip is long.
-  let length = 0;
+  let length = 0, top = 0;
+  const cards = panels.map((panel) => ({ panel, card: panel.parentElement!, left: 0, imgs: [...panel.querySelectorAll('img')], fold: -1, k: 9, mx: 0, my: 0, tx: 0, ty: 0 }));
   const measure = () => {
     const on = root.classList.contains('walk');
     length = on ? strip.scrollWidth - innerWidth : 0;
     walk.length = length;
     section.style.height = on ? `${length + innerHeight}px` : '';
+    top = section.offsetTop;
+    cards.forEach((c) => { c.left = c.card.offsetLeft; c.k = 9; if (!on) { c.panel.style.transform = ''; c.imgs.forEach((i) => (i.style.translate = '')); } });
     ScrollTrigger.refresh();
   };
   const place = () => {
     if (!length) return;
-    walk.x = Math.min(length, Math.max(0, -section.getBoundingClientRect().top));
+    // Lenis knows the position between pixels; the browser only reports whole ones.
+    const at = Math.abs(lenis.animatedScroll - scrollY) < 2 ? lenis.animatedScroll : scrollY;
+    walk.x = clamp(0, length, at - top);
     strip.style.transform = `translate3d(${-walk.x}px, 0, 0)`;
   };
   // Posters unfold from the floor like a pop-up book, their layers sliding apart.
-  const dress = () => {
+  let active = -2, shade = '';
+  const dress = (dt: number) => {
     if (!length) return;
-    let along = 0, active = -1;
-    panels.forEach((panel, i) => {
-      const card = panel.parentElement!, k = (card.offsetLeft - walk.x - innerWidth * 0.16) / innerWidth;
+    let along = 0, now = -1;
+    const ease = 1 - Math.exp(-dt * 9);
+    cards.forEach((c, i) => {
+      const k = (c.left - walk.x - innerWidth * 0.16) / innerWidth;
       const near = clamp(0, 1, 1.4 - k / 0.25);
       along += near;
-      if (near > 0.5) active = i;
+      if (near > 0.5) now = i;
       if (Math.abs(k) > 1.3) return;
-      panel.style.setProperty('--k', clamp(-1, 1, k).toFixed(4));
-      panel.style.setProperty('--fold', (clamp(0, 1, (k - 0.42) / 0.36) ** 1.5).toFixed(4));
+      const mx = c.mx + (c.tx - c.mx) * ease, my = c.my + (c.ty - c.my) * ease;
+      if (Math.abs(k - c.k) + Math.abs(mx - c.mx) + Math.abs(my - c.my) < 1e-4) return;
+      c.k = k; c.mx = mx; c.my = my;
+      const slide = clamp(-1, 1, k), open = clamp(0, 1, (k - 0.36) / 0.42), fold = open * open * (3 - 2 * open);
+      if (fold !== c.fold) { c.fold = fold; c.panel.style.transform = fold ? `perspective(1500px) rotateX(${(fold * 82).toFixed(2)}deg)` : 'none'; }
+      c.imgs.forEach((img, n) => {
+        const [far, tilt] = n === c.imgs.length - 1 ? [26, -9] : [90, 14];
+        img.style.translate = `${(slide * far + mx * tilt).toFixed(2)}px ${(my * tilt).toFixed(2)}px`;
+      });
     });
     const left = length - walk.x < innerWidth * 0.35 ? 1 - (length - walk.x) / (innerWidth * 0.35) : 0;
-    ground.style.background = floor((along + left) / 5);
-    trail.forEach((a, i) => {
-      a.classList.toggle('past', i < active);
-      if (i === active) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
-    });
+    const next = floor((along + left) / 5);
+    if (next !== shade) ground.style.background = shade = next;
+    if (now !== active) {
+      active = now;
+      trail.forEach((a, i) => {
+        a.classList.toggle('past', i < active);
+        if (i === active) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+      });
+    }
   };
-  panels.forEach((panel) => {
-    panel.addEventListener('pointermove', (e) => {
-      const r = panel.getBoundingClientRect();
-      panel.style.setProperty('--mx', String(((e.clientX - r.left) / r.width) * 2 - 1));
-      panel.style.setProperty('--my', String(((e.clientY - r.top) / r.height) * 2 - 1));
+  cards.forEach((c) => {
+    c.panel.addEventListener('pointermove', (e) => {
+      const r = c.card.getBoundingClientRect();
+      c.tx = clamp(-1, 1, ((e.clientX - r.left) / r.width) * 2 - 1);
+      c.ty = clamp(-1, 1, (e.clientY / innerHeight) * 2 - 1);
     });
-    panel.addEventListener('pointerleave', () => { panel.style.removeProperty('--mx'); panel.style.removeProperty('--my'); });
+    c.panel.addEventListener('pointerleave', () => { c.tx = c.ty = 0; });
   });
-  gsap.ticker.add((time) => { lenis.raf(time * 1000); place(); dress(); });
+  gsap.ticker.add((time, delta) => { lenis.raf(time * 1000); place(); dress(Math.min(delta, 50) / 1000); });
   lenis.on('scroll', ScrollTrigger.update);
   let width = innerWidth;
   addEventListener('resize', () => { if (innerWidth !== width || innerWidth > 760) { width = innerWidth; measure(); } });
@@ -121,7 +139,7 @@ export function startMotion(calm: boolean) {
   ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((type) => addEventListener(type, (e) => {
     if ((e as KeyboardEvent).key !== 'Tab' && !stop.contains(e.target as Node)) halt();
   }, { passive: true }));
-  gsap.ticker.add(() => { if (length) stop.style.setProperty('--p', (walk.x / length).toFixed(4)); });
+  gsap.ticker.add(() => { if (length && root.classList.contains('touring')) stop.style.setProperty('--p', (walk.x / length).toFixed(4)); });
   // The energy wave blows the headline apart, and it settles back.
   addEventListener('wave', (e) => {
     if (walk.x > innerWidth * 0.4) return;

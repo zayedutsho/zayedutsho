@@ -1,3 +1,4 @@
+import gsap from 'gsap';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Cat, sculptCats } from './cat';
@@ -20,15 +21,17 @@ export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progres
 
   // One world unit is one CSS pixel, so the cat can stand on page elements.
   const camera = new THREE.OrthographicCamera(0, 1, 0, -1, -3000, 3000);
-  let W = 0, H = 0;
+  // The canvas only covers what the cat can reach, and is moved along with the ground.
+  let W = 0, H = 0, tall = 0, quality = 1;
   const resize = () => {
-    W = canvas.clientWidth; H = canvas.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.setSize(W, H, false);
-    camera.right = W; camera.bottom = -H;
-    camera.updateProjectionMatrix();
+    W = document.documentElement.clientWidth; H = innerHeight;
+    tall = Math.ceil(H * (W <= 760 ? 0.68 : 0.77)) + 50;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, W <= 760 ? 2 : 1.5) * quality);
+    renderer.setSize(W, tall, false);
+    canvas.style.height = `${tall}px`;
+    camera.right = W;
   };
-  addEventListener('resize', resize);
+  addEventListener('resize', () => { if (W !== document.documentElement.clientWidth || Math.abs(innerHeight - H) > 90 || W > 760) resize(); });
   resize();
 
   const cat = new Cat();
@@ -78,10 +81,24 @@ export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progres
   await renderer.compileAsync(world, camera);
   let ready = () => {};
   const drawn = new Promise<void>((done) => (ready = done));
-  let then = performance.now();
-  renderer.setAnimationLoop((ms) => {
-    const dt = Math.min(0.05, (ms - then) / 1000), t = ms / 1000;
+  // Draw everything once while the loading screen is up, so nothing is uploaded mid-walk.
+  const hidden: THREE.Object3D[] = [];
+  world.traverse((o) => { if (!o.visible) { hidden.push(o); o.visible = true; } });
+  camera.bottom = -tall;
+  camera.updateProjectionMatrix();
+  renderer.render(world, camera);
+  hidden.forEach((o) => (o.visible = false));
+
+  // Runs right after the page has moved, on the same clock, so the two never drift apart.
+  const clock = () => Number(document.timeline.currentTime ?? performance.now());
+  let then = clock(), slowFrames = 0, lean = 0, pace_ = 0;
+  gsap.ticker.add(() => {
+    const ms = clock(), gap = ms - then, dt = Math.min(0.05, gap / 1000), t = ms / 1000;
+    if (dt <= 0) return;
     then = ms;
+    // On a slower machine, trade a little sharpness for steady motion.
+    if (gap < 200 && here) slowFrames = Math.max(0, slowFrames + (gap > 21 ? 1 : -0.5));
+    if (slowFrames > 30 && quality > 0.6) { slowFrames = -60; quality *= 0.8; resize(); }
     const r = strip.getBoundingClientRect(), atEnd = pond.getBoundingClientRect().top < H + 40;
     const p = (atEnd ? pond : ledge).getBoundingClientRect();
     const onStrip = r.bottom > 0, onPond = !onStrip && p.top < H + 40 && p.top > 72;
@@ -115,7 +132,10 @@ export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progres
     if (waveDir) dir = waveDir;
     const moving = smoothstep(Math.abs(speed), size * 0.05, size * 0.7);
     stride += (moving - stride) * (1 - Math.exp(-dt * 10));
-    cat.phase += Math.min(Math.abs(speed), size * 6) * dt / size * 5.2;
+    // Steps match the ground speed, up to a brisk trot.
+    pace_ += (Math.min(Math.abs(speed) / size, 2.7) - pace_) * (1 - Math.exp(-dt * 12));
+    cat.phase += pace_ * dt * 7.4;
+    lean += (clamp((own + scrolled - speed) / size, -4, 4) * 0.035 * dir - lean) * (1 - Math.exp(-dt * 6));
     // Left alone for a moment, a cat sits down.
     still = Math.abs(speed) > size * 0.12 || prey ? 0 : still + dt;
 
@@ -134,7 +154,7 @@ export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progres
     const bite = clamp((now() - peckAt) / 0.5, 0, 1), peck = Math.sin(bite * Math.PI);
     power.update({ t, dt, x, ground, size, dir, W, H }, say);
     const legs = stride * (1 - level * 0.75), hover = level * 0.3, tremble = charging ? Math.sin(t * 83) * size * 0.008 : 0;
-    cat.pose({ x: x + tremble - waveDir * size * 0.05, y: -ground, size, yaw: yaw - (spin > 0 ? spin * spin * Math.PI * 4 : 0), sit: sit && spin === 0 && hop === 1, stride: legs, time: t, lookX, lookY, jump: Math.max(jump, hover), peck, power: level, lift, swish: Math.max(buzz, prey ? 0.8 : 0), bliss, greet: resting > 0.5 });
+    cat.pose({ x: x + tremble - waveDir * size * 0.05, y: -ground, size, yaw: yaw - (spin > 0 ? spin * spin * Math.PI * 4 : 0), sit: sit && spin === 0 && hop === 1, stride: legs, time: t, lookX, lookY, jump: Math.max(jump, hover), peck, lean, power: level, lift, swish: Math.max(buzz, prey ? 0.8 : 0), bliss, greet: resting > 0.5 });
 
     // Rubbing the cat with the cursor makes it purr.
     rub = Math.max(0, rub - dt * 1.1);
@@ -181,12 +201,16 @@ export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progres
       else if (count) { jumpAt = now(); say(`Star ball ${count} of 7`); }
     } else power.hideBalls();
 
-    if (!hinted && resting > 0.9 && t > 6) { hinted = true; if (now() > talkUntil && !rub) say('Psst, pet me to charge me.'); }
+    if (!(W <= 760 && H < 720) && !hinted && resting > 0.9 && t > 6) { hinted = true; if (now() > talkUntil && !rub) say('Psst, pet me to charge me.'); }
     if (now() > talkUntil) bubble.classList.remove('on');
     else {
       const w = bubble.offsetWidth;
       bubble.style.transform = `translate(${clamp(x - w / 2, 10, W - w - 10)}px, ${Math.max(126, ground - size * (1.13 + jump * 0.55 + level * 0.6)) - 44}px)`;
     }
+    const shift = Math.round(ground + 46 - tall);
+    canvas.style.transform = `translateY(${shift}px)`;
+    camera.top = -shift; camera.bottom = -shift - tall;
+    camera.updateProjectionMatrix();
     renderer.render(world, camera);
     ready();
   });
