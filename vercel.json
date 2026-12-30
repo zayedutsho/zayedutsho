@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "redirects": [
+    { "source": "/projects/gearup", "destination": "/#gearup", "permanent": true },
+    { "source": "/projects/spillrx", "destination": "/#spillrx", "permanent": true },
+    { "source": "/projects/contest-arena", "destination": "/#arena", "permanent": true },
+    { "source": "/projects/:path*", "destination": "/#work", "permanent": true }
+  ]
+}
