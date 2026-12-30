@@ -32,7 +32,7 @@ export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progres
   resize();
 
   const cat = new Cat();
-  const kittens = panelsOf().map(() => ({ cat: new Cat(true), x: 0, pop: 0, yaw: -0.4 }));
+  const kittens = panelsOf().map((_, i) => ({ cat: new Cat(true, ['#3dff8b', '#ff7a5c', '#4db5ff', '#c08bff'][i % 4]), x: 0, pop: 0, yaw: -0.4 }));
   // One more kitten sits on the headline and rides along when the word is stretched.
   const percher = new Cat(true), seatEl = document.querySelector<HTMLElement>('.frame')!, notEl = document.querySelector<HTMLElement>('.not')!, titleEl = document.querySelector<HTMLElement>('.hello h1')!;
   let perched = 0, perchHop = -9;
@@ -61,9 +61,9 @@ export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progres
 
   const got = (kind: Toy) => {
     if (kind === 'bug') { peckAt = now(); bugs++; say(bugs === 1 ? 'Bug fixed!' : `${bugs} bugs fixed!`); }
-    if (kind === 'coffee') { buzz = 1; spin = 1; jumpAt = now(); say('Shipping mode!'); }
+    if (kind === 'coffee') { buzz = 1; spin = 1; jumpAt = now(); say('Overclocked!'); }
     if (kind === 'star') surge();
-    if (kind === 'shades') { jumpAt = now(); say(cat.wear() ? 'Ready for code review.' : 'Back to work.'); }
+    if (kind === 'shades') { jumpAt = now(); say(cat.wear(lastSpot !== 'walk' || walk.x > W * 0.25) ? 'Ready for code review.' : 'Back to work.'); }
   };
 
   addEventListener('say', (e) => { if (here) { jumpAt = now(); say((e as CustomEvent<string>).detail, 2.6); } });
@@ -71,7 +71,7 @@ export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progres
 
   addEventListener('click', (e) => {
     if (!here || (e.target as Element).closest('a, button, input, textarea, label, dialog')) return;
-    if (Math.abs(e.clientX - x) < size * 0.45 && e.clientY < ground && e.clientY > ground - size * 1.1) { if (power.active) surge(); else { jumpAt = now(); say('Meow!'); } }
+    if (Math.abs(e.clientX - x) < size * 0.45 && e.clientY < ground && e.clientY > ground - size * 1.1) { if (power.active) surge(); else { jumpAt = now(); say('Beep. Meow!'); } }
   });
 
   // Prepare every effect now, so the first power-up does not stutter.
@@ -141,7 +141,7 @@ export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progres
     bliss += ((rub > 1 ? 1 : 0) - bliss) * (1 - Math.exp(-dt * 8));
     if (rub > 1 && t > heartAt) {
       heartAt = t + 0.28;
-      if (now() > talkUntil) say('Purrrr');
+      if (now() > talkUntil) say('Purrrr. Charging.');
       const heart = document.createElement('div'), hx = x + (Math.random() - 0.5) * size * 0.7, hy = ground - size * 0.85;
       heart.className = 'heart';
       heart.innerHTML = '<svg viewBox="0 0 24 22"><path d="M12 21C5 15 1 11.5 1 7a6 6 0 0 1 11-3.4A6 6 0 0 1 23 7c0 4.5-4 8-11 14z" fill="#e8432d"/></svg>';
@@ -181,7 +181,7 @@ export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progres
       else if (count) { jumpAt = now(); say(`Star ball ${count} of 7`); }
     } else power.hideBalls();
 
-    if (!hinted && resting > 0.9 && t > 6) { hinted = true; if (now() > talkUntil && !rub) say('Psst, you can pet me.'); }
+    if (!hinted && resting > 0.9 && t > 6) { hinted = true; if (now() > talkUntil && !rub) say('Psst, pet me to charge me.'); }
     if (now() > talkUntil) bubble.classList.remove('on');
     else {
       const w = bubble.offsetWidth;
