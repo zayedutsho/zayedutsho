@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "trailingSlash": false,
   "redirects": [
     { "source": "/projects/gearup", "destination": "/#gearup", "permanent": true },
     { "source": "/projects/spillrx", "destination": "/#spillrx", "permanent": true },
