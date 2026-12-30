@@ -169,8 +169,8 @@ export async function createStage(canvas: HTMLCanvasElement, walk: Walk, progres
     if (up) {
       const opened = !document.documentElement.classList.contains('loading');
       perched = opened ? Math.min(3, perched + dt) : 0;
-      const pop = smoothstep(perched, 1.6, 2.1), seat = (phone ? notEl : seatEl).getBoundingClientRect(), s = phone ? 46 : clamp(W * 0.052, 58, 92);
-      const leap = clamp((now() - perchHop) / 0.6, 0, 1), px = seat.right - s * 0.55, py = seat.top + s * (phone ? 0.26 : 0.05);
+      const pop = smoothstep(perched, 1.6, 2.1), frame = seatEl.getBoundingClientRect(), not = notEl.getBoundingClientRect(), beside = not.left > frame.left && Math.abs(not.top - frame.top) < frame.height / 2, seat = beside ? not : frame, s = phone ? 46 : clamp(W * 0.052, 58, 92);
+      const leap = clamp((now() - perchHop) / 0.6, 0, 1), px = seat.right - s * 0.55, py = seat.top + s * (beside ? 0.26 : 0.05);
       percher.root.visible = pop > 0.02;
       if (pop > 0.02) percher.pose({ x: px, y: -py, size: s * pop, yaw: FRONT + 0.3, sit: true, stride: 0, power: level, lift: 0, time: t + 2.1, lookX: clamp((mouse.x - px) / W, -0.6, 0.6) * 1.3, lookY: clamp((py - mouse.y) / H, -0.4, 0.4) * 0.7, jump: Math.sin(pop * Math.PI) * 0.5 + 4 * leap * (1 - leap) * 0.9, peck: 0, swish: 0.5 });
     }
