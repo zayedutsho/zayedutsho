@@ -89,12 +89,18 @@ export function startMotion(calm: boolean) {
   document.fonts.ready.then(measure);
 
   const along = (el: HTMLElement) => section.offsetTop + Math.min(length, Math.max(0, el.offsetLeft - innerWidth * (innerWidth > 760 ? 0.09 : 0.1)));
+  const visit = (to: HTMLElement) => lenis.scrollTo(length && strip.contains(to) ? along(to) : to, { duration: 1.6 });
+  // Arriving on a link to one section walks straight over; a reload stays where it was.
+  const arrive = () => {
+    const to = document.getElementById(location.hash.slice(1));
+    if (to && (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming)?.type === 'navigate') visit(to);
+  };
   document.addEventListener('click', (e) => {
     const link = (e.target as Element).closest<HTMLAnchorElement>('a[href^="#"]');
     const to = link && document.querySelector<HTMLElement>(link.hash);
     if (!to) return;
     e.preventDefault();
-    lenis.scrollTo(length && strip.contains(to) ? along(to) : to, { duration: 1.6 });
+    visit(to);
     if (link.classList.contains('skip')) { to.tabIndex = -1; to.focus({ preventScroll: true }); }
   });
   // Tabbing to a project that is off to the side walks over to it.
@@ -152,5 +158,5 @@ export function startMotion(calm: boolean) {
     gsap.from(el, { y: 40, opacity: 0, duration: 0.9, ease: 'power3.out', clearProps: 'transform,opacity', scrollTrigger: { trigger: el, start: 'top 92%', once: true } }));
   gsap.fromTo('.about > h2:first-child img', { width: '.84em' }, { width: '1.55em', ease: 'none', scrollTrigger: { trigger: '.about > h2:first-child', start: 'top 85%', end: 'top 35%', scrub: true } });
 
-  return { walk, tour, pause: () => lenis.stop(), resume: () => lenis.start(), enter: () => { intro.play(); }, refresh: () => { strip.style.transform = ''; measure(); } };
+  return { walk, tour, pause: () => lenis.stop(), resume: () => lenis.start(), enter: () => { intro.play(); arrive(); }, refresh: () => { strip.style.transform = ''; measure(); } };
 }
